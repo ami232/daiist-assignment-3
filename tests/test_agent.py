@@ -264,6 +264,27 @@ def test_the_model_asking_to_add_a_document_is_denied_when_nobody_can_approve():
     assert record["refused"] is True
 
 
+class Offered(Scripted):
+    """A scripted model that also keeps the tools it was offered, as name -> description."""
+
+    offered: list = Field(default_factory=list)
+
+    def bind_tools(self, tools, **kwargs):
+        self.offered.append({tool.name: tool.description for tool in tools})
+        return self
+
+
+def test_the_model_is_told_that_calling_add_document_is_how_the_person_at_the_terminal_is_asked():
+    model = Offered(messages=iter([says(REFUSAL)]))
+
+    run(model, FakeCorpus())
+
+    offered = model.offered[0]
+    assert offered["search"] == DESCRIPTIONS["search"]
+    assert offered["add_document"].startswith(DESCRIPTIONS["add_document"])  # the server's own words come first
+    assert "Calling the tool is therefore how approval is asked for" in offered["add_document"]
+
+
 def test_a_model_that_never_stops_calling_tools_is_cut_off_and_the_question_refused():
     corpus = FakeCorpus()
     model = scripted(*[calls("search", number, query=f"consulta {number}") for number in range(1, MAX_MODEL_CALLS + 3)])
@@ -347,6 +368,24 @@ def test_a_run_in_which_a_tool_failed_is_not_cached(tmp_path):
 
     assert (first["tool_errors"], first["cached"]) == (1, False)
     assert (second["cached"], second["answer"]) == (False, GOOD_ANSWER)
+
+
+def test_a_run_that_asked_to_add_a_document_is_not_cached_so_the_same_request_asks_the_person_again(tmp_path):
+    corpus, replies = FakeCorpus(), iter([False, True])  # the person says no the first time and yes the second
+
+    def request() -> dict:
+        model = scripted(calls("add_document", path="corpus/norma-01-2023.pdf"), says("Hecho."))
+        return asyncio.run(answer(
+            "Añade el documento corpus/norma-01-2023.pdf al corpus.", approve=lambda path: next(replies),
+            cache_path=tmp_path / "agent_cache.jsonl", chat_model=model, server=fake_server(corpus),
+        ))
+
+    first, second = request(), request()
+
+    assert (first["cached"], second["cached"]) == (False, False)
+    assert [step["ran"] for step in first["trace"] + second["trace"]] == [False, True]
+    assert corpus.calls == [("add_document", {"path": "corpus/norma-01-2023.pdf"})]
+    assert agent.load_cache(tmp_path / "agent_cache.jsonl") == {}
 
 
 # --- the written rules carry what the code looks for --------------------------

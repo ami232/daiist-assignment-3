@@ -6,6 +6,7 @@ two tools of server.py, reached over MCP. What this file adds around the model:
 
 - Approval. add_document only runs after a person types yes at the terminal.
   Without a terminal on both input and output (evaluate.py, check.py) it is denied.
+  The model is told, in the tool's description, that calling it is how that person is asked.
 - Limits. At most MAX_SEARCHES searches and MAX_MODEL_CALLS model calls per question.
 - First search. The first search of a question is the question as written,
   whatever wording the model chose. Its vector is already saved for any
@@ -17,7 +18,8 @@ two tools of server.py, reached over MCP. What this file adds around the model:
 - Structure. The answer text follows a fixed form (AGENTS.md), from which the
   citations, the refusal and the parts not covered are read by code.
 - Cache. A result is saved under its question, retrieval setting, model and
-  prompt version, so asking again costs nothing.
+  prompt version, so asking again costs nothing. A run that called add_document
+  is not saved: asking for it again must ask the person again.
 
 `ask(question)` returns the record of one question, tool trace included, for
 evaluate.py.
@@ -73,6 +75,16 @@ SEARCH_LIMIT_MESSAGE = (
 APPROVAL_DENIED_MESSAGE = (
     "add_document was NOT run: adding a document needs the approval of a person at the terminal, "
     "and it was not given."
+)
+# Added to the server's description of add_document. AGENTS.md says the tool only runs once a person approves; told
+# nothing else, the model takes that as "approval comes first" and declines without calling, so nobody is ever asked.
+APPROVAL_NOTE = (
+    "Approval: this tool never runs on your call alone. When you call it, the program shows the path to the person "
+    "at the terminal and asks them to type yes; the document is added only if they do, and the result tells you "
+    "which happened. Calling the tool is therefore how approval is asked for: there is no other way to ask, and the "
+    "person cannot approve before you call. When the user explicitly asks to add a document and gives its path, call "
+    "add_document with that path at once, without searching first and without asking for approval or confirmation "
+    "in your answer. After the result, tell the user in one sentence, in Spanish, what the result says."
 )
 TOOL_ERROR = "TOOL ERROR"
 
@@ -149,11 +161,13 @@ class Bridge:
         return self.record("add_document", {"path": path}, result, ran=True)
 
     def tools(self, descriptions: dict[str, str]) -> list[StructuredTool]:
-        """The two tools for the model, described with the server's own words."""
+        """The two tools for the model, described with the server's own words. add_document also says how it is approved."""
         return [
             StructuredTool.from_function(coroutine=self.search, name="search", description=descriptions["search"]),
             StructuredTool.from_function(
-                coroutine=self.add_document, name="add_document", description=descriptions["add_document"]
+                coroutine=self.add_document,
+                name="add_document",
+                description=f"{descriptions['add_document']}\n\n{APPROVAL_NOTE}",
             ),
         ]
 
@@ -380,7 +394,10 @@ async def answer(
         "prompt_version": version,
         "embeddings_sent": saved_question_vectors() - before,
     }
-    if not record["tool_errors"]:  # a failed tool call (a quota stop, say) must be tried again, not remembered
+    # A failed tool call (a quota stop, say) must be tried again, not remembered. Nor is a request to add a document:
+    # it is an action, and repeating the request must reach the person at the terminal again.
+    asked_to_add = any(step["tool"] == "add_document" for step in record["trace"])
+    if not record["tool_errors"] and not asked_to_add:
         save_to_cache(cache_path, key, record)
     return record | {"cached": False}
 
