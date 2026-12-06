@@ -108,6 +108,14 @@ def test_an_answer_gives_its_citations_and_the_parts_it_says_are_not_covered():
     }
 
 
+def test_a_combined_tag_in_an_answer_counts_as_one_citation_for_each_article():
+    text = "Hay recargo [Ley 168-21, art. 373, art. 374] y prórroga [Ley 168-21, art. 199; Decreto 755-22, art. 146]."
+
+    assert read_answer(text)["citations"] == [
+        "[Ley 168-21, art. 373]", "[Ley 168-21, art. 374]", "[Ley 168-21, art. 199]", "[Decreto 755-22, art. 146]",
+    ]
+
+
 def test_the_fixed_refusal_is_detected_and_returned_exactly():
     result = read_answer(f"\n  {REFUSAL}  \n")
 
@@ -135,6 +143,16 @@ def test_an_answer_that_cites_an_article_no_search_returned_is_replaced_by_the_r
     assert result["answer"] == REFUSAL
     assert (result["refused"], result["citations"]) == (True, [])
     assert result["blocked"] == ["[Ley 168-21, art. 91]"]
+    assert result["blocked_answer"] == invented
+
+
+def test_an_article_no_search_returned_is_blocked_also_when_it_is_cited_inside_a_combined_tag():
+    invented = "El recargo es del cinco por ciento [Ley 168-21, art. 373, art. 374]."
+
+    result = guard(read_answer(invented), {"[Ley 168-21, art. 374]"})
+
+    assert result["answer"] == REFUSAL
+    assert result["blocked"] == ["[Ley 168-21, art. 373]"]
     assert result["blocked_answer"] == invented
 
 

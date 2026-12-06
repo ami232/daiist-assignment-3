@@ -4,7 +4,7 @@ import pytest
 
 from embeddings import cache_key
 from index import Chunk, embedded_text, open_collection, store_chunks
-from retrieval import BM25, CITATION_TAG, Retriever, Setting, format_results, fuse, read_setting, result_tags, tokens
+from retrieval import BM25, Retriever, Setting, cited_tags, format_results, fuse, read_setting, result_tags, tokens
 
 
 def chunk(number: int, text: str, title: str, source: str = "ley-168-21.pdf") -> Chunk:
@@ -131,8 +131,40 @@ def test_the_tags_of_a_search_result_are_read_back_from_its_citation_lines(retri
 def test_tags_written_inside_an_answer_are_all_found():
     answer = "La base es el valor [Ley 168-21, art. 80]. La norma fija tasas [Norma 01-2023, PRIMERO] y [Ley 168-21, art. 80]."
 
-    assert CITATION_TAG.findall(answer) == ["[Ley 168-21, art. 80]", "[Norma 01-2023, PRIMERO]", "[Ley 168-21, art. 80]"]
-    assert CITATION_TAG.findall("según el artículo 80 [1] y [Ley 168-21, arts. 80 y 81]") == []
+    assert cited_tags(answer) == ["[Ley 168-21, art. 80]", "[Norma 01-2023, PRIMERO]", "[Ley 168-21, art. 80]"]
+    assert cited_tags("según el artículo 80 [1] y [Ley 168-21, arts. 80 y 81]") == []
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        # several articles of one document
+        ("[Ley 168-21, art. 373, art. 374]", ["[Ley 168-21, art. 373]", "[Ley 168-21, art. 374]"]),
+        (
+            "[Decreto 755-22, art. 162, art. 163, art. 165, art. 168]",
+            ["[Decreto 755-22, art. 162]", "[Decreto 755-22, art. 163]", "[Decreto 755-22, art. 165]", "[Decreto 755-22, art. 168]"],
+        ),
+        # two documents, parted by a semicolon or by a comma
+        ("[Ley 168-21, art. 219; Decreto 755-22, art. 159]", ["[Ley 168-21, art. 219]", "[Decreto 755-22, art. 159]"]),
+        ("[Decreto 755-22, art. 83, Ley 168-21, art. 96]", ["[Decreto 755-22, art. 83]", "[Ley 168-21, art. 96]"]),
+        # both at once, and the ordinals of a document headed by them
+        (
+            "[Ley 168-21, art. 80, art. 81; Norma 01-2023, PRIMERO, SEGUNDO]",
+            ["[Ley 168-21, art. 80]", "[Ley 168-21, art. 81]", "[Norma 01-2023, PRIMERO]", "[Norma 01-2023, SEGUNDO]"],
+        ),
+    ],
+)
+def test_a_combined_tag_is_read_as_one_tag_for_each_article(written, read):
+    assert cited_tags(f"El recargo se aplica {written}.") == read
+
+
+def test_a_paragraph_written_inside_the_brackets_does_not_hide_the_article():
+    assert cited_tags("Es la base [Ley 168-21, art. 80, párrafo I].") == ["[Ley 168-21, art. 80]"]
+
+
+@pytest.mark.parametrize("text", ["conocimiento de embarque [Bill of Lading]", "[sic]", "[...]", "[art. 80]", "nota [1], [2]"])
+def test_brackets_that_name_no_document_and_article_are_not_citations(text):
+    assert cited_tags(text) == []
 
 
 def test_keywords_match_whichever_side_lost_its_accents(tmp_path):

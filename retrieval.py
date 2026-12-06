@@ -169,6 +169,9 @@ class Retriever:
 CITATION_TAG = re.compile(r"\[[^\[\],]+, (?:art\. \d+|[A-ZÁÉÍÓÚÑ]+)\]")
 # The citation line that opens each chunk of a search result: the tag, then the full citation.
 RESULT_LINE = re.compile(rf"^({CITATION_TAG.pattern}) .+ — part \d+ — page \d+ — \S+$", re.MULTILINE)
+# Inside the brackets of a citation, what names an article: "art. 80", or the ordinal of a document headed by ordinals.
+PROVISION = re.compile(r"art\. \d+|[A-ZÁÉÍÓÚÑ]+")
+BRACKETED = re.compile(r"\[([^\[\]]+)\]")
 
 
 def format_results(results: list[dict]) -> str:
@@ -182,3 +185,23 @@ def format_results(results: list[dict]) -> str:
 def result_tags(text: str) -> list[str]:
     """The citation tags of the chunks in a search result, in order."""
     return RESULT_LINE.findall(text)
+
+
+def cited_tags(text: str) -> list[str]:
+    """The citations written in an answer, one tag per article, in the order they are written.
+
+    The fixed form is one tag per article, but a model also combines them:
+    "[Ley 168-21, art. 373, art. 374]", "[Ley 168-21, art. 219; Decreto 755-22, art. 159]".
+    So inside a pair of brackets, each article or ordinal cites the document
+    named last before it. Read this way, an article cited in a combined tag is
+    checked like any other instead of going unseen.
+    """
+    tags = []
+    for group in BRACKETED.findall(text):
+        document = None
+        for part in (part.strip() for part in re.split(r"[,;]", group)):
+            if document is not None and PROVISION.fullmatch(part):
+                tags.append(f"[{document}, {part}]")
+            elif part:
+                document = part
+    return tags

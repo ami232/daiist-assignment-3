@@ -191,7 +191,7 @@ async def corpus_server(setting: str):
 
 def read_answer(text: str) -> dict:
     """The structure of an answer written in the fixed form: citations, refusal and parts not covered."""
-    citations = list(dict.fromkeys(retrieval.CITATION_TAG.findall(text)))
+    citations = list(dict.fromkeys(retrieval.cited_tags(text)))
     refused = REFUSAL_CORE in " ".join(text.split()).lower() and not citations
     uncovered: list[str] = []
     for line in text.splitlines():

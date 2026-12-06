@@ -256,15 +256,20 @@ def check_answer(question: Question, record: dict) -> dict:
       retrieved chunks, and an answer that is not a refusal cites something.
     - expected_cited / all_expected_cited: one / every expected article is
       among the citations. None for an unanswerable question.
+
+    The citations are read from the answer's text, as the parser reads it now,
+    and not from the list saved with the answer: an answer saved before a
+    change of the parser is then checked like a new one.
     """
     expected = [index.citation_tag(source, number) for source, number in question.expected]
-    found = [tag in record["citations"] for tag in expected]
+    cited = retrieval.cited_tags(record["answer"])
+    found = [tag in cited for tag in expected]
     return {
         "refusal_ok": record["refused"] == (question.kind == "unanswerable"),
         "citations_valid": (
             not record["blocked"]
-            and all(tag in record["retrieved"] for tag in record["citations"])
-            and (record["refused"] or bool(record["citations"]))
+            and all(tag in record["retrieved"] for tag in cited)
+            and (record["refused"] or bool(cited))
         ),
         "expected_cited": any(found) if expected else None,
         "all_expected_cited": all(found) if expected else None,

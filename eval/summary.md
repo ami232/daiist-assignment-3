@@ -27,8 +27,8 @@ Agent answers: 35 of 35 questions, saved in eval/answers.jsonl.
 refused when it should, and only then:  all 31/35 (89%), unanswerable 8/9 (89%), single 12/14 (86%), multi 11/12 (92%)
 citations valid:                        all 31/35 (89%), unanswerable 8/9 (89%), single 13/14 (93%), multi 10/12 (83%)
 cites an expected article:              all 16/26 (62%), single 9/14 (64%), multi 7/12 (58%)
-cites every expected article:           all 3/12 (25%)
-Questions failing a check: q03 (expected_cited, all_expected_cited), q04 (citations_valid, expected_cited, all_expected_cited), q05 (citations_valid, expected_cited, all_expected_cited), q06 (citations_valid, expected_cited, all_expected_cited), q07 (all_expected_cited), q11 (all_expected_cited), q15 (refusal_ok, expected_cited, all_expected_cited), q18 (expected_cited, all_expected_cited), q19 (expected_cited, all_expected_cited), q20 (refusal_ok, citations_valid), q29 (expected_cited, all_expected_cited), q31 (refusal_ok, expected_cited, all_expected_cited), q32 (refusal_ok, expected_cited, all_expected_cited), q33 (all_expected_cited), q35 (all_expected_cited)
+cites every expected article:           all 4/12 (33%)
+Questions failing a check: q03 (expected_cited, all_expected_cited), q04 (citations_valid, expected_cited, all_expected_cited), q05 (citations_valid, expected_cited, all_expected_cited), q06 (citations_valid, expected_cited, all_expected_cited), q11 (all_expected_cited), q15 (refusal_ok, expected_cited, all_expected_cited), q18 (expected_cited, all_expected_cited), q19 (expected_cited, all_expected_cited), q20 (refusal_ok, citations_valid), q29 (expected_cited, all_expected_cited), q31 (refusal_ok, expected_cited, all_expected_cited), q32 (refusal_ok, expected_cited, all_expected_cited), q33 (all_expected_cited), q35 (all_expected_cited)
 Answers blocked by the citation guardrail: none
 
 Cost of the 35 answers: 101 model calls, 301,405 input and 7,249 output tokens, 64 searches, 38 search embeddings sent.

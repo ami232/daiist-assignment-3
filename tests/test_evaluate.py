@@ -190,6 +190,27 @@ def test_the_expected_article_must_be_among_the_citations_one_or_all_of_them():
     assert check_answer(UNANSWERABLE, refusal())["expected_cited"] is None  # nothing is expected of it
 
 
+def test_the_checks_read_the_citations_from_the_text_of_a_saved_answer_combined_tags_included():
+    # An answer saved when combined tags were not read: its list of citations is empty, its text cites both articles.
+    saved = record(
+        "Base y envío expreso [Ley 168-21, art. 80; Decreto 755-22, art. 176].",
+        citations=[],
+        retrieved=["[Ley 168-21, art. 80]", "[Decreto 755-22, art. 176]"],
+    )
+
+    assert check_answer(MULTI, saved) == {
+        "refusal_ok": True, "citations_valid": True, "expected_cited": True, "all_expected_cited": True,
+    }
+
+
+def test_a_saved_answer_whose_combined_tag_names_an_article_never_retrieved_has_invalid_citations():
+    saved = record("Es el valor [Ley 168-21, art. 80, art. 91].", citations=[], retrieved=["[Ley 168-21, art. 80]"])
+
+    checks = check_answer(SINGLE, saved)
+
+    assert (checks["citations_valid"], checks["expected_cited"]) == (False, True)
+
+
 def test_the_agent_runs_on_every_question_and_each_answer_is_saved(tmp_path):
     asked = []
 
