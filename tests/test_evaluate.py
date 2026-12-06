@@ -7,6 +7,7 @@ import pytest
 from agent import REFUSAL
 from evaluate import (
     JUDGE_REPLY_SCHEMA,
+    MODEL_CALLS_PER_MINUTE,
     Question,
     agreement,
     check_answer,
@@ -16,6 +17,7 @@ from evaluate import (
     read_human_labels,
     read_questions,
     render_agreement,
+    render_answers,
     render_verdicts,
     rubric_is_written,
     run_agent,
@@ -156,6 +158,10 @@ def refusal() -> dict:
     return record(REFUSAL, refused=True)
 
 
+def no_pause(seconds: float) -> None:
+    """Stands in for time.sleep, so that no test waits."""
+
+
 def test_a_cited_answer_to_an_answerable_question_passes_every_check():
     checks = check_answer(SINGLE, record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"]))
 
@@ -191,7 +197,7 @@ def test_the_agent_runs_on_every_question_and_each_answer_is_saved(tmp_path):
         asked.append(question)
         return refusal() if "visado" in question else record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])
 
-    rows = run_agent([SINGLE, MULTI, UNANSWERABLE], ask, tmp_path / "answers.jsonl")
+    rows = run_agent([SINGLE, MULTI, UNANSWERABLE], ask, tmp_path / "answers.jsonl", sleep=no_pause)
 
     saved = [json.loads(line) for line in (tmp_path / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
     assert asked == [SINGLE.text, MULTI.text, UNANSWERABLE.text]
@@ -211,7 +217,7 @@ def test_a_quota_or_availability_error_stops_the_run_and_keeps_the_answers_alrea
             raise RuntimeError(message)
         return record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])
 
-    rows = run_agent([SINGLE, MULTI, UNANSWERABLE], ask, tmp_path / "answers.jsonl")
+    rows = run_agent([SINGLE, MULTI, UNANSWERABLE], ask, tmp_path / "answers.jsonl", sleep=no_pause)
 
     assert [row["id"] for row in rows] == ["q01"]
     assert len((tmp_path / "answers.jsonl").read_text(encoding="utf-8").splitlines()) == 1
@@ -230,6 +236,43 @@ def test_any_other_error_from_the_agent_is_raised(tmp_path):
 
     with pytest.raises(ValueError, match="did not start"):
         run_agent([SINGLE], ask, tmp_path / "answers.jsonl")
+
+
+def test_a_pause_follows_each_answer_that_reached_the_model_to_keep_its_calls_under_the_pace(tmp_path):
+    pauses = []
+
+    def ask(question: str) -> dict:
+        fresh = record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])  # 2 model calls that took 1.5 s
+        return fresh | {"cached": question == MULTI.text}
+
+    run_agent([SINGLE, MULTI, UNANSWERABLE], ask, tmp_path / "answers.jsonl", sleep=pauses.append)
+
+    # At the pace, 2 model calls fill 2 * 60 / MODEL_CALLS_PER_MINUTE seconds, and the question already took 1.5 of them.
+    # The cached answer of the second question reached no model, so no pause follows it.
+    assert pauses == [2 * 60 / MODEL_CALLS_PER_MINUTE - 1.5] * 2
+
+
+def test_no_pause_follows_an_answer_that_took_longer_than_its_share_of_the_pace(tmp_path):
+    pauses = []
+    slow = record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"]) | {"latency_seconds": 900.0}
+
+    run_agent([SINGLE], lambda question: slow, tmp_path / "answers.jsonl", sleep=pauses.append)
+
+    assert pauses == []
+
+
+def test_the_answers_report_gives_the_mean_median_and_max_of_tokens_and_latency_per_question():
+    rows = [
+        {"id": "q01", "kind": "single"} | record("x [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"]) | {"input_tokens": 400, "output_tokens": 50, "latency_seconds": 1.5},
+        {"id": "q02", "kind": "multi"} | record("x [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"]) | {"input_tokens": 900, "output_tokens": 100, "latency_seconds": 2.5},
+        {"id": "q03", "kind": "unanswerable"} | refusal() | {"input_tokens": 2400, "output_tokens": 150, "latency_seconds": 8.0},
+    ]
+
+    report = "\n".join(render_answers([SINGLE, MULTI, UNANSWERABLE], rows))
+
+    # tokens per question are 450, 1,000 and 2,550; seconds are 1.5, 2.5 and 8.0
+    assert "Tokens per question: mean 1,333, median 1,000, max 2,550." in report
+    assert "Latency per question: mean 4.0 s, median 2.5 s, max 8.0 s." in report
 
 
 # --- the judge ---------------------------------------------------------------
@@ -321,13 +364,28 @@ def test_a_verdict_is_asked_for_once_and_then_read_from_the_cache(tmp_path):
         return '{"correct": "correct", "supported": 1, "reason": "ok"}'
 
     rows = [{"id": "q01", "kind": "single"} | record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])]
-    first = judge_all([SINGLE], rows, RUBRIC, generate, tmp_path / "judge_cache.jsonl", "judge-model")
-    again = judge_all([SINGLE], rows, RUBRIC, generate, tmp_path / "judge_cache.jsonl", "judge-model")
-    other_rubric = judge_all([SINGLE], rows, RUBRIC + "\nMás estricto.", generate, tmp_path / "judge_cache.jsonl", "judge-model")
+    cache = tmp_path / "judge_cache.jsonl"
+    first = judge_all([SINGLE], rows, RUBRIC, generate, cache, "judge-model", sleep=no_pause)
+    again = judge_all([SINGLE], rows, RUBRIC, generate, cache, "judge-model", sleep=no_pause)
+    other_rubric = judge_all([SINGLE], rows, RUBRIC + "\nMás estricto.", generate, cache, "judge-model", sleep=no_pause)
 
     assert first == again == [{"id": "q01", "correct": "correct", "supported": 1, "reason": "ok"}]
     assert len(calls) == 2  # one for the first rubric, one for the changed rubric
     assert other_rubric[0]["id"] == "q01"
+
+
+def test_a_pause_follows_each_verdict_asked_of_the_model_and_none_follows_a_cached_one(tmp_path):
+    pauses = []
+    rows = [{"id": "q01", "kind": "single"} | record("x"), {"id": "q02", "kind": "multi"} | record("y")]
+
+    def generate(prompt: str) -> str:
+        return '{"correct": "correct", "supported": 1, "reason": "ok"}'
+
+    cache = tmp_path / "judge_cache.jsonl"
+    judge_all([SINGLE, MULTI], rows, RUBRIC, generate, cache, "judge-model", sleep=pauses.append)
+    judge_all([SINGLE, MULTI], rows, RUBRIC, generate, cache, "judge-model", sleep=pauses.append)
+
+    assert pauses == [60 / MODEL_CALLS_PER_MINUTE] * 2  # two verdicts asked for, then two read from the cache
 
 
 # --- the judge's grades in the report ----------------------------------------
@@ -353,6 +411,22 @@ def test_the_judge_report_counts_the_answers_at_each_level_of_correctness():
     report = "\n".join(render_verdicts(rows, verdicts))
 
     assert "2/4 (50%) correct, 1/4 (25%) partly correct, 1/4 (25%) wrong" in report
+
+
+def test_the_judge_report_counts_the_levels_for_each_kind_of_question():
+    rows = [answered("q01"), answered("q02"), {"id": "q03", "kind": "multi"} | record("x"), refused("q04")]
+    verdicts = [
+        {"id": "q01", "correct": "correct", "supported": 1, "reason": ""},
+        {"id": "q02", "correct": "partly correct", "supported": 1, "reason": ""},
+        {"id": "q03", "correct": "wrong", "supported": 0, "reason": ""},
+        {"id": "q04", "correct": "correct", "supported": 1, "reason": ""},
+    ]
+
+    lines = render_verdicts(rows, verdicts)
+
+    assert "  correct, single: 1/2 (50%) correct, 1/2 (50%) partly correct, 0/2 (0%) wrong" in lines
+    assert "  correct, multi: 0/1 (0%) correct, 0/1 (0%) partly correct, 1/1 (100%) wrong" in lines
+    assert "  correct, unanswerable: 1/1 (100%) correct, 0/1 (0%) partly correct, 0/1 (0%) wrong" in lines
 
 
 def test_the_judge_report_gives_the_supported_rate_apart_for_refusals_and_for_real_answers():

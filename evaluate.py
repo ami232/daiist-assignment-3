@@ -33,6 +33,8 @@ import csv
 import hashlib
 import json
 import re
+import statistics
+import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -56,6 +58,9 @@ SUMMARY_FILE = ROOT / "eval" / "summary.md"
 # Verdicts are cached by model, so changing it asks for every verdict again.
 JUDGE_MODEL = "gemini-3.5-flash-lite"
 RUBRIC_NOT_WRITTEN = "TODO"  # while the rubric holds this word, it is still the template
+# The pace of the agent and the judge, which share one model: after a request that reached it, the run waits long
+# enough to stay under this. Set low because the free tier's per-minute limits are not published.
+MODEL_CALLS_PER_MINUTE = 10
 LEVELS = ("correct", "partly correct", "wrong")  # the three levels of correctness, named as in eval/rubric.md
 # What the judge and eval/human_labels.csv both grade, and the values each grade takes: supported is 1 for yes, 0 for no.
 GRADES = {"correct": LEVELS, "supported": (1, 0)}
@@ -200,12 +205,18 @@ def is_quota_error(error: Exception) -> bool:
     )
 
 
-def run_agent(questions: list[Question], ask: Callable[[str], dict], answers_path: Path) -> list[dict]:
+def run_agent(
+    questions: list[Question], ask: Callable[[str], dict], answers_path: Path, sleep: Callable[[float], None] = time.sleep
+) -> list[dict]:
     """Ask the agent every question, saving the answers so far after each one.
 
     A quota error, or the model being unavailable, stops the run without an
     error: what was answered is saved and cached, and the next run only asks
     the rest. Any other error is raised.
+
+    After an answer that reached the model, the run waits until its model
+    calls fit the pace of MODEL_CALLS_PER_MINUTE. A cached answer costs no
+    request, so nothing follows it.
     """
     rows: list[dict] = []
     for position, question in enumerate(questions, 1):
@@ -230,6 +241,10 @@ def run_agent(questions: list[Question], ask: Callable[[str], dict], answers_pat
             + (" (cached)" if record.get("cached") else ""),
             flush=True,
         )
+        if not record.get("cached"):
+            pause = 60 * record["model_calls"] / MODEL_CALLS_PER_MINUTE - record["latency_seconds"]
+            if pause > 0:
+                sleep(pause)
     return rows
 
 
@@ -289,6 +304,8 @@ def render_answers(questions: list[Question], rows: list[dict]) -> list[str]:
     ]
     blocked = [row["id"] for row in rows if row["blocked"]]
     fresh = [row for row in rows if not row.get("cached")]
+    tokens = [row["input_tokens"] + row["output_tokens"] for row in rows]
+    seconds = [row["latency_seconds"] for row in rows]
     lines += [
         f"Questions failing a check: {', '.join(failed) or 'none'}",
         f"Answers blocked by the citation guardrail: {', '.join(blocked) or 'none'}",
@@ -297,10 +314,16 @@ def render_answers(questions: list[Question], rows: list[dict]) -> list[str]:
         f"{sum(row['input_tokens'] for row in rows):,} input and {sum(row['output_tokens'] for row in rows):,} output "
         f"tokens, {sum(row['searches'] for row in rows)} searches, "
         f"{sum(row['embeddings_sent'] for row in rows)} search embeddings sent.",
-        f"Per question: {sum(row['input_tokens'] + row['output_tokens'] for row in rows) / len(rows):,.0f} tokens and "
-        f"{sum(row['latency_seconds'] for row in rows) / len(rows):.1f} s on average."
-        if rows
-        else "No answers.",
+        *(
+            [
+                f"Tokens per question: mean {statistics.mean(tokens):,.0f}, median {statistics.median(tokens):,.0f}, "
+                f"max {max(tokens):,}.",
+                f"Latency per question: mean {statistics.mean(seconds):.1f} s, median {statistics.median(seconds):.1f} s, "
+                f"max {max(seconds):.1f} s.",
+            ]
+            if rows
+            else ["No answers."]
+        ),
         f"Spent in this run: {sum(row['model_calls'] for row in fresh)} model calls for {len(fresh)} questions; "
         f"the other {len(rows) - len(fresh)} came from the cache.",
     ]
@@ -398,9 +421,18 @@ def gemini_judge(model: str = JUDGE_MODEL) -> Callable[[str], str]:
 
 
 def judge_all(
-    questions: list[Question], rows: list[dict], rubric: str, generate: Callable[[str], str], cache_path: Path, model: str
+    questions: list[Question],
+    rows: list[dict],
+    rubric: str,
+    generate: Callable[[str], str],
+    cache_path: Path,
+    model: str,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> list[dict]:
-    """A verdict for every answer. One already given for the same model, rubric, answer and passages is reused."""
+    """A verdict for every answer. One already given for the same model, rubric, answer and passages is reused.
+
+    After a verdict asked of the model, the run waits to keep the pace of MODEL_CALLS_PER_MINUTE.
+    """
     by_id = {question.id: question for question in questions}
     cache = agent.load_cache(cache_path)
     verdicts = []
@@ -410,21 +442,30 @@ def judge_all(
         if key not in cache:
             cache[key] = judge(question, row, rubric, generate)
             agent.save_to_cache(cache_path, key, cache[key])
+            sleep(60 / MODEL_CALLS_PER_MINUTE)
         verdicts.append(cache[key])
     return verdicts
 
 
 def render_verdicts(rows: list[dict], verdicts: list[dict]) -> list[str]:
-    """The judge's grades as text: the answers at each level of correctness, and the supported rate.
+    """The judge's grades as text: the answers at each level of correctness, in all and by kind, and the supported rate.
 
     The supported rate is given apart for refusals and for real answers: the
     fixed refusal makes no claims, so it always counts as supported.
     """
+
+    def levels(group: list[dict]) -> str:
+        return ", ".join(
+            f"{share(sum(verdict['correct'] == level for verdict in group), len(group))} {level}" for level in LEVELS
+        )
+
     refused = {row["id"]: row["refused"] for row in rows}
-    levels = ", ".join(
-        f"{share(sum(verdict['correct'] == level for verdict in verdicts), len(verdicts))} {level}" for level in LEVELS
-    )
-    lines = [f"  correct: {levels}"]
+    kind = {row["id"]: row["kind"] for row in rows}
+    lines = [f"  correct, all: {levels(verdicts)}"]
+    for name in KINDS:
+        of_kind = [verdict for verdict in verdicts if kind[verdict["id"]] == name]
+        if of_kind:
+            lines.append(f"  correct, {name}: {levels(of_kind)}")
     for name, group in (
         ("real answers", [verdict for verdict in verdicts if not refused[verdict["id"]]]),
         ("refusals", [verdict for verdict in verdicts if refused[verdict["id"]]]),
