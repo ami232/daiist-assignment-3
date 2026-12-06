@@ -56,6 +56,8 @@ An answer that covers part of the question and ends with "No cubierto por los do
 - CORRECT if the covered part matches the reference answer and the gap is named.
 - PARTLY CORRECT if the gap is not named.
 
+An answer that is only the line 'No cubierto por los documentos: ...' with no covered part and no citation is PARTLY CORRECT, both on a question the documents do answer (it is a refusal of a covered question in the wrong format) and on a question the documents do not answer (the content is right but it is not the fixed refusal). It makes no claims about the law, so it is supported = yes.
+
 ## reason
 
 The judge writes one or two sentences explaining both grades. Add here anything you want it to mention.

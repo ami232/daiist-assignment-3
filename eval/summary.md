@@ -37,11 +37,11 @@ Latency per question: mean 2.5 s, median 2.5 s, max 4.7 s.
 Spent in this run: 93 model calls for 32 questions; the other 3 came from the cache.
 
 LLM judge (gemini-3.5-flash-lite), saved in eval/verdicts.jsonl:
-  correct, all: 25/35 (71%) correct, 10/35 (29%) partly correct, 0/35 (0%) wrong
-  correct, single: 9/14 (64%) correct, 5/14 (36%) partly correct, 0/14 (0%) wrong
-  correct, multi: 7/12 (58%) correct, 5/12 (42%) partly correct, 0/12 (0%) wrong
-  correct, unanswerable: 9/9 (100%) correct, 0/9 (0%) partly correct, 0/9 (0%) wrong
-  supported, real answers: 24/24 (100%)
+  correct, all: 19/35 (54%) correct, 16/35 (46%) partly correct, 0/35 (0%) wrong
+  correct, single: 7/14 (50%) correct, 7/14 (50%) partly correct, 0/14 (0%) wrong
+  correct, multi: 5/12 (42%) correct, 7/12 (58%) partly correct, 0/12 (0%) wrong
+  correct, unanswerable: 7/9 (78%) correct, 2/9 (22%) partly correct, 0/9 (0%) wrong
+  supported, real answers: 23/24 (96%)
   supported, refusals: 11/11 (100%)
 
 Agreement: eval/human_labels.csv has no grades yet.
