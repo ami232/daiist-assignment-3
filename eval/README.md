@@ -22,8 +22,8 @@ Your own grades of 20+ agent answers, done before reading the judge's verdicts.
 | Column | Content |
 |---|---|
 | `id` | Question id. |
-| `correct` | `1`/`0`: right against the reference (or a proper refusal). |
+| `correct` | `correct`, `partly correct` or `wrong`, as `rubric.md` defines them. |
 | `supported` | `1`/`0`: every claim is in the retrieved text. |
-| `notes` | Why, for every `0`. |
+| `notes` | Why, for every `partly correct`, `wrong` or `0`. |
 
 Commit what your evaluation stage writes here too (answers, verdicts, summary).

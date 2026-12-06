@@ -6,6 +6,7 @@ import pytest
 
 from agent import REFUSAL
 from evaluate import (
+    JUDGE_REPLY_SCHEMA,
     Question,
     agreement,
     check_answer,
@@ -14,6 +15,8 @@ from evaluate import (
     parse_expected,
     read_human_labels,
     read_questions,
+    render_agreement,
+    render_verdicts,
     rubric_is_written,
     run_agent,
     score_retrieval,
@@ -245,18 +248,65 @@ def test_the_judge_reads_the_rubric_the_question_the_reference_the_answer_and_th
 
     def generate(prompt: str) -> str:
         prompts.append(prompt)
-        return '{"correct": 1, "supported": 0, "reason": "Cita el artículo correcto pero añade un plazo."}'
+        return '{"correct": "partly correct", "supported": 0, "reason": "Cita el artículo correcto pero añade un plazo."}'
 
     row = {"id": "q01", "kind": "single"} | record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])
     verdict = judge(SINGLE, row, RUBRIC, generate)
 
-    assert verdict == {"id": "q01", "correct": 1, "supported": 0, "reason": "Cita el artículo correcto pero añade un plazo."}
+    assert verdict == {
+        "id": "q01", "correct": "partly correct", "supported": 0, "reason": "Cita el artículo correcto pero añade un plazo.",
+    }
     for part in (RUBRIC, SINGLE.text, "El valor en aduana.", "Es el valor [Ley 168-21, art. 80].", "Artículo 80.- La base imponible.", "single"):
         assert part in prompts[0]
 
 
-@pytest.mark.parametrize("reply", ["no es JSON", '{"correct": 2, "supported": 1, "reason": "x"}', '{"correct": 1, "reason": "x"}'])
-def test_a_judge_reply_that_is_not_two_grades_of_0_or_1_is_an_error(reply):
+def test_the_judge_is_asked_for_one_of_three_levels_of_correctness_and_a_1_or_0_for_supported():
+    prompts = []
+
+    def generate(prompt: str) -> str:
+        prompts.append(prompt)
+        return '{"correct": "wrong", "supported": 1, "reason": "x"}'
+
+    judge(SINGLE, {"id": "q01", "kind": "single"} | record("x"), RUBRIC, generate)
+
+    asked = prompts[0].split("# What to return")[1]
+    for level in ('"correct"', '"partly correct"', '"wrong"'):
+        assert level in asked
+    assert '"supported" (1 or 0)' in asked
+
+
+@pytest.mark.parametrize("level", ["correct", "partly correct", "wrong"])
+def test_each_of_the_three_levels_is_a_grade_the_judge_may_give(level):
+    row = {"id": "q01", "kind": "single"} | record("x")
+
+    verdict = judge(SINGLE, row, RUBRIC, lambda prompt: json.dumps({"correct": level, "supported": 1, "reason": "x"}))
+
+    assert (verdict["correct"], verdict["supported"]) == (level, 1)
+
+
+def test_the_reply_schema_sent_to_the_model_allows_exactly_the_three_levels():
+    from google.genai import types
+
+    schema = types.Schema.model_validate(JUDGE_REPLY_SCHEMA)  # the SDK refuses a schema with a field it does not know
+
+    assert schema.properties["correct"].enum == ["correct", "partly correct", "wrong"]
+    assert schema.properties["supported"].type == types.Type.INTEGER
+    assert schema.required == ["correct", "supported", "reason"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "no es JSON",
+        '{"correct": 1, "supported": 1, "reason": "x"}',  # a number is not a level of correctness
+        '{"correct": "casi", "supported": 1, "reason": "x"}',  # not one of the three levels
+        '{"correct": "correct", "supported": 2, "reason": "x"}',  # supported is 1 or 0
+        '{"correct": "correct", "supported": "correct", "reason": "x"}',
+        '{"correct": "correct", "supported": true, "reason": "x"}',
+        '{"correct": "correct", "reason": "x"}',  # a grade is missing
+    ],
+)
+def test_a_judge_reply_that_is_not_a_level_and_a_1_or_0_is_an_error(reply):
     row = {"id": "q01", "kind": "single"} | record("x")
 
     with pytest.raises(ValueError, match="q01"):
@@ -268,48 +318,151 @@ def test_a_verdict_is_asked_for_once_and_then_read_from_the_cache(tmp_path):
 
     def generate(prompt: str) -> str:
         calls.append(prompt)
-        return '{"correct": 1, "supported": 1, "reason": "ok"}'
+        return '{"correct": "correct", "supported": 1, "reason": "ok"}'
 
     rows = [{"id": "q01", "kind": "single"} | record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])]
     first = judge_all([SINGLE], rows, RUBRIC, generate, tmp_path / "judge_cache.jsonl", "judge-model")
     again = judge_all([SINGLE], rows, RUBRIC, generate, tmp_path / "judge_cache.jsonl", "judge-model")
     other_rubric = judge_all([SINGLE], rows, RUBRIC + "\nMás estricto.", generate, tmp_path / "judge_cache.jsonl", "judge-model")
 
-    assert first == again == [{"id": "q01", "correct": 1, "supported": 1, "reason": "ok"}]
+    assert first == again == [{"id": "q01", "correct": "correct", "supported": 1, "reason": "ok"}]
     assert len(calls) == 2  # one for the first rubric, one for the changed rubric
     assert other_rubric[0]["id"] == "q01"
+
+
+# --- the judge's grades in the report ----------------------------------------
+
+
+def answered(identifier: str) -> dict:
+    return {"id": identifier, "kind": "single"} | record("Es el valor [Ley 168-21, art. 80].", ["[Ley 168-21, art. 80]"])
+
+
+def refused(identifier: str) -> dict:
+    return {"id": identifier, "kind": "unanswerable"} | refusal()
+
+
+def test_the_judge_report_counts_the_answers_at_each_level_of_correctness():
+    rows = [answered("q01"), answered("q02"), answered("q03"), refused("q04")]
+    verdicts = [
+        {"id": "q01", "correct": "correct", "supported": 1, "reason": ""},
+        {"id": "q02", "correct": "partly correct", "supported": 1, "reason": ""},
+        {"id": "q03", "correct": "wrong", "supported": 0, "reason": ""},
+        {"id": "q04", "correct": "correct", "supported": 1, "reason": ""},
+    ]
+
+    report = "\n".join(render_verdicts(rows, verdicts))
+
+    assert "2/4 (50%) correct, 1/4 (25%) partly correct, 1/4 (25%) wrong" in report
+
+
+def test_the_judge_report_gives_the_supported_rate_apart_for_refusals_and_for_real_answers():
+    rows = [answered("q01"), answered("q02"), answered("q03"), refused("q04"), refused("q05")]
+    verdicts = [
+        {"id": "q01", "correct": "correct", "supported": 1, "reason": ""},
+        {"id": "q02", "correct": "correct", "supported": 0, "reason": ""},
+        {"id": "q03", "correct": "wrong", "supported": 0, "reason": ""},
+        {"id": "q04", "correct": "correct", "supported": 1, "reason": ""},
+        {"id": "q05", "correct": "partly correct", "supported": 1, "reason": ""},
+    ]
+
+    lines = render_verdicts(rows, verdicts)
+
+    # one rate for each, and none that mixes the two (that would be 3/5)
+    assert [line for line in lines if "supported" in line] == [
+        "  supported, real answers: 1/3 (33%)",
+        "  supported, refusals: 2/2 (100%)",
+    ]
+
+
+def test_a_run_with_no_refusals_says_so_instead_of_giving_a_rate():
+    rows = [answered("q01")]
+    verdicts = [{"id": "q01", "correct": "correct", "supported": 1, "reason": ""}]
+
+    lines = render_verdicts(rows, verdicts)
+
+    assert "  supported, real answers: 1/1 (100%)" in lines
+    assert "  supported, refusals: none" in lines
 
 
 # --- agreement between the judge and the human labels ------------------------
 
 
-def test_human_labels_are_read_as_two_grades_per_question(tmp_path):
+def test_human_labels_are_read_as_a_level_of_correctness_and_a_supported_grade(tmp_path):
     path = tmp_path / "human_labels.csv"
-    path.write_text("id,correct,supported,notes\nq01,1,1,\nq02,0,1,Plazo equivocado\n,,,\n", encoding="utf-8")
+    path.write_text(
+        "id,correct,supported,notes\nq01,correct,1,\nq02,partly correct,1,Falta el plazo\nq03,wrong,0,Plazo equivocado\n,,,\n",
+        encoding="utf-8",
+    )
 
-    assert read_human_labels(path) == {"q01": {"correct": 1, "supported": 1}, "q02": {"correct": 0, "supported": 1}}
+    assert read_human_labels(path) == {
+        "q01": {"correct": "correct", "supported": 1},
+        "q02": {"correct": "partly correct", "supported": 1},
+        "q03": {"correct": "wrong", "supported": 0},
+    }
 
 
-def test_a_human_grade_that_is_not_0_or_1_is_an_error_naming_the_question(tmp_path):
+def test_the_level_of_a_human_label_may_be_written_in_capitals_as_the_rubric_does(tmp_path):
     path = tmp_path / "human_labels.csv"
-    path.write_text("id,correct,supported,notes\nq07,si,1,\n", encoding="utf-8")
+    path.write_text("id,correct,supported,notes\nq01,PARTLY CORRECT,1,\n", encoding="utf-8")
+
+    assert read_human_labels(path) == {"q01": {"correct": "partly correct", "supported": 1}}
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "q07,si,1,",  # not one of the three levels
+        "q07,1,1,",  # the old 1 or 0 for correct
+        "q07,,1,",  # no level
+        "q07,correct,yes,",  # supported is 1 or 0
+        "q07,correct,,",
+    ],
+)
+def test_a_human_grade_outside_the_format_is_an_error_naming_the_question(tmp_path, row):
+    path = tmp_path / "human_labels.csv"
+    path.write_text(f"id,correct,supported,notes\n{row}\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="q07"):
         read_human_labels(path)
 
 
-def test_agreement_is_the_share_of_equal_grades_and_cohens_kappa():
-    human = {"q1": {"correct": 1, "supported": 1}, "q2": {"correct": 1, "supported": 1},
-             "q3": {"correct": 0, "supported": 1}, "q4": {"correct": 0, "supported": 1}, "q9": {"correct": 1, "supported": 1}}
-    verdicts = [{"id": "q1", "correct": 1, "supported": 1}, {"id": "q2", "correct": 0, "supported": 1},
-                {"id": "q3", "correct": 0, "supported": 1}, {"id": "q4", "correct": 0, "supported": 1},
-                {"id": "q5", "correct": 1, "supported": 1}]
+def test_agreement_is_the_share_of_equal_grades_and_cohens_kappa_over_the_three_levels():
+    human = {"q1": {"correct": "correct", "supported": 1}, "q2": {"correct": "correct", "supported": 1},
+             "q3": {"correct": "partly correct", "supported": 1}, "q4": {"correct": "wrong", "supported": 1},
+             "q5": {"correct": "wrong", "supported": 0}, "q9": {"correct": "correct", "supported": 1}}
+    verdicts = [{"id": "q1", "correct": "correct", "supported": 1}, {"id": "q2", "correct": "partly correct", "supported": 1},
+                {"id": "q3", "correct": "partly correct", "supported": 1}, {"id": "q4", "correct": "wrong", "supported": 1},
+                {"id": "q5", "correct": "partly correct", "supported": 1}, {"id": "q6", "correct": "correct", "supported": 1}]
 
     result = agreement(human, verdicts)
 
-    # correct: 3 of the 4 graded by both agree. Chance agreement 0.5 * 0.25 + 0.5 * 0.75 = 0.5, so kappa = 0.5.
-    assert (result["correct"]["n"], result["correct"]["agree"], result["correct"]["kappa"]) == (4, 3, 0.5)
-    assert result["correct"]["disagreements"] == ["q2"]
-    assert (result["correct"]["human_1_judge_0"], result["correct"]["human_0_judge_1"]) == (1, 0)
-    # supported: both said 1 every time, so there is no variation to measure agreement beyond chance
-    assert (result["supported"]["n"], result["supported"]["agree"], result["supported"]["kappa"]) == (4, 4, None)
+    # correct: 3 of the 5 graded by both agree. The human gave correct, partly correct and wrong 2, 1 and 2 times, the
+    # judge 1, 3 and 1, so chance agreement is (2*1 + 1*3 + 2*1) / 25 = 0.28 and kappa = (0.6 - 0.28) / 0.72 = 0.444.
+    assert (result["correct"]["n"], result["correct"]["agree"], result["correct"]["kappa"]) == (5, 3, 0.444)
+    assert result["correct"]["disagreements"] == ["q2", "q5"]
+    assert result["correct"]["confusions"] == {("correct", "partly correct"): 1, ("wrong", "partly correct"): 1}
+    # supported: 4 of 5 agree. The human said 1 four times and the judge always, so chance agreement is 0.8 and kappa 0.
+    assert (result["supported"]["n"], result["supported"]["agree"], result["supported"]["kappa"]) == (5, 4, 0.0)
+    assert result["supported"]["confusions"] == {(0, 1): 1}
+
+
+def test_kappa_is_not_defined_when_both_always_gave_the_same_grade():
+    human = {"q1": {"correct": "correct", "supported": 1}, "q2": {"correct": "correct", "supported": 1}}
+    verdicts = [{"id": "q1", "correct": "correct", "supported": 1}, {"id": "q2", "correct": "correct", "supported": 1}]
+
+    result = agreement(human, verdicts)
+
+    assert (result["correct"]["agree"], result["correct"]["kappa"]) == (2, None)
+    assert (result["supported"]["agree"], result["supported"]["kappa"]) == (2, None)
+
+
+def test_the_agreement_report_counts_each_pair_of_different_grades():
+    human = {"q1": {"correct": "correct", "supported": 1}, "q2": {"correct": "wrong", "supported": 0}}
+    verdicts = [{"id": "q1", "correct": "partly correct", "supported": 1}, {"id": "q2", "correct": "wrong", "supported": 1}]
+
+    report = "\n".join(render_agreement(agreement(human, verdicts)))
+
+    assert "Human correct and judge partly correct: 1" in report
+    assert "human wrong and judge correct: 0" in report
+    assert "Human 1 and judge 0: 0; human 0 and judge 1: 1" in report
+    assert "Disagreements: q1." in report and "Disagreements: q2." in report

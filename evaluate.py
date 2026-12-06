@@ -56,7 +56,9 @@ SUMMARY_FILE = ROOT / "eval" / "summary.md"
 # Verdicts are cached by model, so changing it asks for every verdict again.
 JUDGE_MODEL = "gemini-3.5-flash-lite"
 RUBRIC_NOT_WRITTEN = "TODO"  # while the rubric holds this word, it is still the template
-GRADES = ("correct", "supported")  # what the judge and eval/human_labels.csv both grade, as 1 or 0
+LEVELS = ("correct", "partly correct", "wrong")  # the three levels of correctness, named as in eval/rubric.md
+# What the judge and eval/human_labels.csv both grade, and the values each grade takes: supported is 1 for yes, 0 for no.
+GRADES = {"correct": LEVELS, "supported": (1, 0)}
 KINDS = ("single", "multi", "unanswerable")
 MODES = ("vector", "hybrid")
 KS = (1, 3, 5)
@@ -318,6 +320,7 @@ def rubric_is_written(rubric: str) -> bool:
 def judge_prompt(rubric: str, question: Question, row: dict) -> str:
     """Everything the judge reads for one answer."""
     passages = "\n\n".join(step["result"] for step in row["trace"] if step["tool"] == "search" and step["ran"])
+    levels = " or ".join([", ".join(f'"{level}"' for level in LEVELS[:-1]), f'"{LEVELS[-1]}"'])
     return "\n".join([
         "You are grading one answer of an assistant that answers questions about the customs legislation of the",
         "Dominican Republic using only passages it retrieved. Grade it with the rubric. Judge from the rubric, the",
@@ -337,9 +340,21 @@ def judge_prompt(rubric: str, question: Question, row: dict) -> str:
         f"# Passages the assistant retrieved\n{passages or '(it retrieved nothing)'}",
         "",
         "# What to return",
-        'A JSON object with exactly these fields: "correct" (1 or 0), "supported" (1 or 0) and "reason" (one or two',
-        "sentences explaining both grades).",
+        f'A JSON object with exactly these fields: "correct" ({levels}), "supported" (1 or 0)',
+        'and "reason" (one or two sentences explaining both grades).',
     ])
+
+
+# The reply the judge model must give. The Gemini API holds the model to this schema.
+JUDGE_REPLY_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "correct": {"type": "STRING", "enum": list(LEVELS)},
+        "supported": {"type": "INTEGER"},
+        "reason": {"type": "STRING"},
+    },
+    "required": ["correct", "supported", "reason"],
+}
 
 
 def judge(question: Question, row: dict, rubric: str, generate: Callable[[str], str]) -> dict:
@@ -348,11 +363,13 @@ def judge(question: Question, row: dict, rubric: str, generate: Callable[[str], 
     try:
         data = json.loads(reply)
         grades = {name: data[name] for name in GRADES}
-        if any(grade not in (0, 1) or isinstance(grade, bool) for grade in grades.values()):
-            raise ValueError("a grade is not 0 or 1")
+        for name, grade in grades.items():
+            if isinstance(grade, bool) or grade not in GRADES[name]:
+                raise ValueError(f"{name} is not one of {', '.join(map(str, GRADES[name]))}")
     except (ValueError, KeyError, TypeError) as error:
         raise ValueError(
-            f"The judge's reply for question {row['id']} is not two grades of 0 or 1 ({error!r}): {reply[:300]!r}"
+            f"The judge's reply for question {row['id']} is not a level of correctness and a supported grade of 1 or 0 "
+            f"({error!r}): {reply[:300]!r}"
         ) from error
     return {"id": row["id"], **grades, "reason": str(data.get("reason", ""))}
 
@@ -371,15 +388,7 @@ def gemini_judge(model: str = JUDGE_MODEL) -> Callable[[str], str]:
     config = types.GenerateContentConfig(
         temperature=0,
         response_mime_type="application/json",
-        response_schema={
-            "type": "OBJECT",
-            "properties": {
-                "correct": {"type": "INTEGER"},
-                "supported": {"type": "INTEGER"},
-                "reason": {"type": "STRING"},
-            },
-            "required": ["correct", "supported", "reason"],
-        },
+        response_schema=JUDGE_REPLY_SCHEMA,
     )
 
     def generate(prompt: str) -> str:
@@ -405,34 +414,60 @@ def judge_all(
     return verdicts
 
 
+def render_verdicts(rows: list[dict], verdicts: list[dict]) -> list[str]:
+    """The judge's grades as text: the answers at each level of correctness, and the supported rate.
+
+    The supported rate is given apart for refusals and for real answers: the
+    fixed refusal makes no claims, so it always counts as supported.
+    """
+    refused = {row["id"]: row["refused"] for row in rows}
+    levels = ", ".join(
+        f"{share(sum(verdict['correct'] == level for verdict in verdicts), len(verdicts))} {level}" for level in LEVELS
+    )
+    lines = [f"  correct: {levels}"]
+    for name, group in (
+        ("real answers", [verdict for verdict in verdicts if not refused[verdict["id"]]]),
+        ("refusals", [verdict for verdict in verdicts if refused[verdict["id"]]]),
+    ):
+        rate = share(sum(verdict["supported"] for verdict in group), len(group)) if group else "none"
+        lines.append(f"  supported, {name}: {rate}")
+    return lines
+
+
 # ---------------------------------------------------------------------------
 # Agreement with the human labels
 # ---------------------------------------------------------------------------
 
 
 def read_human_labels(path: Path) -> dict[str, dict]:
-    """The grades in eval/human_labels.csv: question id -> {"correct": 0 or 1, "supported": 0 or 1}."""
+    """The grades in eval/human_labels.csv: question id -> {"correct": one of LEVELS, "supported": 0 or 1}."""
     labels = {}
     with path.open(newline="", encoding="utf-8") as file:
         for row in csv.DictReader(file):
             identifier = (row.get("id") or "").strip()
             if not identifier:
                 continue
-            values = {name: (row.get(name) or "").strip() for name in GRADES}
-            if any(value not in ("0", "1") for value in values.values()):
-                raise ValueError(f"{path.name}, question {identifier}: correct and supported must each be 0 or 1, not {values}.")
-            labels[identifier] = {name: int(value) for name, value in values.items()}
+            correct, supported = (row.get("correct") or "").strip().lower(), (row.get("supported") or "").strip()
+            if correct not in LEVELS or supported not in ("0", "1"):
+                raise ValueError(
+                    f"{path.name}, question {identifier}: correct must be one of {', '.join(LEVELS)} and supported "
+                    f"0 or 1, not {{'correct': {correct!r}, 'supported': {supported!r}}}."
+                )
+            labels[identifier] = {"correct": correct, "supported": int(supported)}
     return labels
 
 
 def agreement(human: dict[str, dict], verdicts: list[dict]) -> dict:
     """For each grade, how often the judge and the human agree on the questions both graded, and Cohen's kappa.
 
-    Kappa is agreement beyond what chance would give; it is None when chance
-    alone already explains all of it (both always gave the same grade).
+    Correctness has three levels and supported two; the kappa is the plain
+    (unweighted) one over the values the grade takes. It is agreement beyond
+    what chance would give, and None when chance alone already explains all
+    of it (both always gave the same grade). `confusions` counts each pair of
+    different grades as (human, judge).
     """
     result = {}
-    for name in GRADES:
+    for name, values in GRADES.items():
         pairs = [(verdict["id"], human[verdict["id"]][name], verdict[name]) for verdict in verdicts if verdict["id"] in human]
         count = len(pairs)
         agree = sum(mine == theirs for _, mine, theirs in pairs)
@@ -440,14 +475,14 @@ def agreement(human: dict[str, dict], verdicts: list[dict]) -> dict:
             "n": count,
             "agree": agree,
             "kappa": None,
-            "human_1_judge_0": sum(mine == 1 and theirs == 0 for _, mine, theirs in pairs),
-            "human_0_judge_1": sum(mine == 0 and theirs == 1 for _, mine, theirs in pairs),
+            "confusions": dict(Counter((mine, theirs) for _, mine, theirs in pairs if mine != theirs)),
             "disagreements": sorted(identifier for identifier, mine, theirs in pairs if mine != theirs),
         }
         if count:
-            human_ones = sum(mine for _, mine, _ in pairs) / count
-            judge_ones = sum(theirs for _, _, theirs in pairs) / count
-            chance = human_ones * judge_ones + (1 - human_ones) * (1 - judge_ones)
+            chance = sum(
+                sum(mine == value for _, mine, _ in pairs) * sum(theirs == value for _, _, theirs in pairs) / count**2
+                for value in values
+            )
             if chance < 1:
                 entry["kappa"] = round((agree / count - chance) / (1 - chance), 3)
         result[name] = entry
@@ -461,9 +496,15 @@ def render_agreement(result: dict) -> list[str]:
             lines.append(f"  {name}: no question graded by both.")
             continue
         kappa = "not defined (no variation)" if entry["kappa"] is None else f"{entry['kappa']:.3f}"
+        differences = "; ".join(
+            f"human {mine} and judge {theirs}: {entry['confusions'].get((mine, theirs), 0)}"
+            for mine in GRADES[name]
+            for theirs in GRADES[name]
+            if mine != theirs
+        )
         lines.append(
             f"  {name}: {share(entry['agree'], entry['n'])} agree, Cohen's kappa {kappa}. "
-            f"Human 1 and judge 0: {entry['human_1_judge_0']}; human 0 and judge 1: {entry['human_0_judge_1']}. "
+            f"{differences[0].upper()}{differences[1:]}. "
             f"Disagreements: {', '.join(entry['disagreements']) or 'none'}."
         )
     return lines
@@ -545,7 +586,7 @@ def main() -> None:
     say(
         "",
         f"LLM judge ({JUDGE_MODEL}), saved in {VERDICTS_FILE.relative_to(ROOT)}:",
-        *[f"  {name}: {share(sum(verdict[name] for verdict in verdicts), len(verdicts))}" for name in GRADES],
+        *render_verdicts(rows, verdicts),
     )
     labels = read_human_labels(HUMAN_LABELS_FILE) if HUMAN_LABELS_FILE.is_file() else {}
     if labels:
