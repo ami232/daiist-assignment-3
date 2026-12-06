@@ -44,5 +44,7 @@ LLM judge (gemini-3.5-flash-lite), saved in eval/verdicts.jsonl:
   supported, real answers: 23/24 (96%)
   supported, refusals: 11/11 (100%)
 
-Agreement: eval/human_labels.csv has no grades yet.
+Agreement between the judge and eval/human_labels.csv, on the questions both graded:
+  correct: 13/20 (65%) agree, Cohen's kappa 0.300. Human correct and judge partly correct: 1; human correct and judge wrong: 0; human partly correct and judge correct: 6; human partly correct and judge wrong: 0; human wrong and judge correct: 0; human wrong and judge partly correct: 0. Disagreements: q08, q13, q16, q19, q24, q27, q29.
+  supported: 20/20 (100%) agree, Cohen's kappa not defined (no variation). Human 1 and judge 0: 0; human 0 and judge 1: 0. Disagreements: none.
 ```
