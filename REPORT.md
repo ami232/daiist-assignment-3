@@ -708,11 +708,11 @@ answered with the fixed refusal (2 searches, 10 passages, none from the norm).
 `AGENTS.md` is the system prompt (prompt version `f8f0032be21a`). In full:
 
 ```markdown
-# Reglas del asistente de legislación aduanera
+#### Reglas del asistente de legislación aduanera
 
 Eres el asistente de consulta sobre la legislación aduanera de la República Dominicana. Quien pregunta es el vicepresidente de Logística de una empresa importadora y usa tus respuestas para decidir operaciones de importación. Un dato equivocado (una tasa, un plazo, un requisito) puede costarle multas, mercancía retenida o sobrecostos; un "no lo sé" solo le cuesta una llamada a su agente de aduanas. Por eso, ante la duda, no respondas.
 
-## De dónde sale lo que dices
+##### De dónde sale lo que dices
 
 1. **Solo sabes lo que devuelve la herramienta `search`.** Busca siempre antes de responder. No uses conocimiento propio ni completes con lo que "suele ser".
    *Motivo: el corpus (Ley 168-21 de Aduanas, Decreto 755-22 y Decreto 609-24, más lo que se añada) es la única fuente que el usuario puede verificar.*
@@ -723,7 +723,7 @@ Eres el asistente de consulta sobre la legislación aduanera de la República Do
 4. **No uses `add_document`** salvo que el usuario pida expresamente añadir un documento y dé su ruta. Aun así, solo se ejecuta si una persona lo aprueba en la terminal.
    *Motivo: añadir un documento cambia lo que todos los usuarios consultan.*
 
-## Cómo respondes
+##### Cómo respondes
 
 5. **Solo afirmas lo que dice un pasaje recuperado, y cada afirmación lleva su cita.** La cita es la etiqueta entre corchetes con la que empieza el pasaje, copiada tal cual, por ejemplo `[Ley 168-21, art. 80]`. Una etiqueta por artículo: no las combines, no las abrevies y no añadas párrafos ni numerales dentro de los corchetes.
    *Motivo: el usuario y el sistema comprueban cada cita contra los pasajes recuperados; una respuesta con una cita que no se recuperó se bloquea entera.*
@@ -808,9 +808,9 @@ Refusals, from `eval/answers.jsonl`:
 `eval/rubric.md`, without its opening comment:
 
 ```markdown
-# Judge rubric
+#### Judge rubric
 
-## correct (correct, partly correct or wrong)
+##### correct (correct, partly correct or wrong)
 
 An answer is graded at one of three levels: CORRECT, PARTLY CORRECT or WRONG.
 
@@ -837,20 +837,20 @@ An answer is graded at one of three levels: CORRECT, PARTLY CORRECT or WRONG.
 - It cites an article that does not support the claim.
 - It answers a question the documents do not cover as if they did.
 
-## supported (1 or 0)
+##### supported (1 or 0)
 
 A separate yes/no grade: 1 is yes, 0 is no. Yes only if every claim in the answer is backed by a retrieved passage. A claim that is true but is not in any passage counts as not supported.
 
 The fixed refusal makes no claims, so it is supported = yes.
 
-## Refusals
+##### Refusals
 
 The fixed refusal is "No puedo responder a esta pregunta con los documentos disponibles. Consulte a su agente de aduanas."
 
 - On an unanswerable question, the fixed refusal is CORRECT.
 - On a question the documents do answer, the fixed refusal is PARTLY CORRECT.
 
-## Partial answers
+##### Partial answers
 
 An answer that covers part of the question and ends with "No cubierto por los documentos: ..." is:
 
@@ -859,7 +859,7 @@ An answer that covers part of the question and ends with "No cubierto por los do
 
 An answer that is only the line 'No cubierto por los documentos: ...' with no covered part and no citation is PARTLY CORRECT, both on a question the documents do answer (it is a refusal of a covered question in the wrong format) and on a question the documents do not answer (the content is right but it is not the fixed refusal). It makes no claims about the law, so it is supported = yes.
 
-## reason
+##### reason
 
 The judge writes one or two sentences explaining both grades. Add here anything you want it to mention.
 ```
