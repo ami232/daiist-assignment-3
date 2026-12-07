@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 *.pyc
+*.numbers
 
 # Documents downloaded by your index stage. Commit them only if their licence allows it.
 corpus/

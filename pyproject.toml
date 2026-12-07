@@ -17,6 +17,8 @@ dependencies = [
     "matplotlib>=3.9",
     "nbconvert>=7.16",
     "ipykernel>=6.29",
+    "pdfplumber>=0.11.11",
+    "snowballstemmer>=3.1.1",
 ]
 
 [tool.uv]
@@ -24,3 +26,12 @@ required-environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "scripts"]
+testpaths = ["tests"]
