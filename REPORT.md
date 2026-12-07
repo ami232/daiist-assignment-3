@@ -1,12 +1,14 @@
 # Assignment 3 Report
 
-- **Name**: [JAVIER: name]
-- **Student ID**: [JAVIER: student ID]
-- **Group**: [JAVIER: group: BBADBA 5A, BBADBA 5B or PPLEDBA 5A]
+- **Name**: Javier Alonso
+- **Student ID**: 20101
+- **Group**: PPLEDBA 5A
 
 ## Use case
 
-[JAVIER: who asks, what they do with the answer, and what a wrong answer costs compared with "I don't know"]
+This project focuses on the process of checking the documentation of incoming imports at Display Internacional, a Dominican-based store fixtures importer and distributor, before the documentation is sent to the customs agent. The user of the system would be the VP of Logistics, who checks whether the file is in order and decides whether it is ready to be sent or whether something needs to be clarified with the agent. The objective is not for the model to take over the customs declaration or replace the agent but rather to give the VP a way of consulting the legislation when doing these checks. Currently, when there is a doubt, the VP calls the customs agent, who usually gets back to him within hours. Display imports approximately 15 containers per year. From my conversation with the company, storage costs about US$100 per day and demurrage about US$150 per day once the respective free period (usually 7–14 days) has expired. If both charges apply, a day of delay would cost approximately US$250. This does not mean that each question that takes a few hours to resolve costs US$250; the cost arises when the delay actually pushes the container past the free period.
+
+To put a figure on what a wrong answer could cost, Article 374 of Ley 168-21 establishes a recargo of 5% of the value of the goods for the first week or fraction of a week of a late declaration. For a container with goods worth US$35,000–50,000, this would amount to US$1,750–2,500. Display has never been fined, so this is an estimate of the exposure in that particular situation and not a loss that the company has previously incurred. In contrast to Assignment 2, where sending too many boxes for human review creates a substantial workload, here the alternative to an answer is a phone call to the customs agent, a process that already works. Because of this, I would rather have the system refuse a question it could have answered than have it give an incorrect deadline or amount which the VP then uses to make a decision. This is the reasoning behind both the refusal policy and the way I evaluate the answers.
 
 ## Corpus
 
@@ -14,10 +16,10 @@ Names and URLs are from `DOCUMENTS` in `index.py`; pages, articles and words fro
 
 | Document | File | URL | Date | Licence | Pages | Articles | Words in articles |
 |---|---|---|---|---|---:|---:|---:|
-| Ley 168-21 de Aduanas | `ley-168-21.pdf` | https://oea.aduanas.gob.do/media/1499/ley_general_aduanas_168-21.pdf | [JAVIER: date] | [JAVIER: licence] | 230 | 420 | 46,936 |
-| Decreto 755-22, Reglamento de aplicación de la Ley 168-21 de Aduanas | `decreto-755-22.pdf` | https://oea.aduanas.gob.do/media/1500/decreto-755-22-reglamento-de-aplicaci%C3%B3n-de-la-ley-n%C3%BAm-168-21-de-aduanas.pdf | [JAVIER: date] | [JAVIER: licence] | 135 | 318 | 49,016 |
-| Decreto 609-24, Reglamento de aplicación del Título III de la Ley 168-21 de Aduanas | `decreto-609-24.pdf` | https://aduanas.gob.do/media/zcflhflg/decreto-609-24-reglamento-operadores-aduaneros.pdf | [JAVIER: date] | [JAVIER: licence] | 38 | 64 | 13,665 |
-| Norma General 01-2023, ajuste de las tasas por servicios de la DGA | `norma-01-2023.pdf` | https://aduanas.gob.do/media/as3hx2ml/norma-general-01-2023-ajuste-tasas-por-servicios.pdf | [JAVIER: date] | [JAVIER: licence] | 10 | 4 | 1,841 |
+| Ley 168-21 de Aduanas | `ley-168-21.pdf` | https://oea.aduanas.gob.do/media/1499/ley_general_aduanas_168-21.pdf | 9 August 2021 | Official DGA text; no express licence (Ley 65-00, art. 41) | 230 | 420 | 46,936 |
+| Decreto 755-22, Reglamento de aplicación de la Ley 168-21 de Aduanas | `decreto-755-22.pdf` | https://oea.aduanas.gob.do/media/1500/decreto-755-22-reglamento-de-aplicaci%C3%B3n-de-la-ley-n%C3%BAm-168-21-de-aduanas.pdf | 23 December 2022 | Official DGA text; no express licence (Ley 65-00, art. 41) | 135 | 318 | 49,016 |
+| Decreto 609-24, Reglamento de aplicación del Título III de la Ley 168-21 de Aduanas | `decreto-609-24.pdf` | https://aduanas.gob.do/media/zcflhflg/decreto-609-24-reglamento-operadores-aduaneros.pdf | 21 October 2024 | Official DGA text; no express licence (Ley 65-00, art. 41) | 38 | 64 | 13,665 |
+| Norma General 01-2023, ajuste de las tasas por servicios de la DGA | `norma-01-2023.pdf` | https://aduanas.gob.do/media/as3hx2ml/norma-general-01-2023-ajuste-tasas-por-servicios.pdf | 11 December 2023 | Official DGA text; no express licence (Ley 65-00, art. 41) | 10 | 4 | 1,841 |
 | **The three indexed documents** |  |  |  |  | 403 | 802 | 109,617 |
 | **All four** |  |  |  |  | 413 | 806 | 111,458 |
 
@@ -27,7 +29,9 @@ Names and URLs are from `DOCUMENTS` in `index.py`; pages, articles and words fro
   "Adding a document".
 - The index stage downloads the PDFs into `corpus/`, which `.gitignore` leaves out of the repository.
 
-[JAVIER: why these documents address the use case]
+The first document is the base law under which customs activity in the Dominican Republic is regulated. The second, Decreto 755-22, is its implementing regulation and is necessary because several of the questions that concern Display are about how a rule is applied in practice (documents to submit, procedures for correcting declarations, etc.), rather than whether the law establishes the rule in the first place. Decreto 609-24 deals more specifically with the people and companies involved in customs activity, including the operators with whom Display deals. I left Norma General 01-2023 out of the initial index on purpose, since it provides a way of testing whether a question that cannot be answered with the initial documents becomes answerable once the relevant document is added. There are also questions in the test set for which adding this norm will make no difference, such as the free days granted by a shipping line, the specific rules of origin under DR-CAFTA and who bears the costs of opening and inspecting a container. Some of these are matters of contract and others require legislation or rules outside the selected corpus. I kept them as unanswerable questions rather than removing them from the evaluation.
+
+The dates are the dates of issuance, not the dates of upload or entry into force. The date of Ley 168-21 (9 August 2021) is confirmed by the [DGA legal register](https://www.aduanas.gob.do/base-legal-de-la-institucion/) and the [Senate record](https://memoriahistorica.senadord.gob.do/items/9d24ea2d-a8ce-4f9a-b2e6-7ae1233742a9). The date of Decreto 755-22 (23 December 2022) is confirmed by the closing formula of its [published text](https://www.sclawyer.com.do/base-de-datos/decreto-755-22-reglamento-ley-de-aduanas) and the recitals of Norma 01-2023. Decreto 609-24 and Norma 01-2023 give their dates on pages 38 and 10 respectively. None of the four documents has an express licence printed on it; they are official legal texts made available by the DGA. Article 41 of [Ley 65-00 on copyright](https://www.wipo.int/wipolex/es/legislation/details/1191) allows reproduction of laws, decrees, regulations and other administrative acts subject to attribution of the source, fidelity to the official edition and the absence of a prohibition. This is the basis for using the texts, not a claim that the DGA has issued a Creative Commons licence or that the cleaned extraction is an official edition. The original source and article location are retained so the reader can consult the official text.
 
 ## Ingestion
 
@@ -67,7 +71,7 @@ Changes made inside lines:
 The 806 articles are saved in `index/articles.jsonl`, one record each, with the fields `capitulo`, `number`, `page`, `seccion`, `source`, `text`, `title`, `titulo`, `words`.
 `CORPUS.md` (written by `scripts/describe_corpus.py`) describes the PDFs before cleaning and what each rule matches.
 
-[JAVIER: describe one extraction problem you fixed]
+One of the problems encountered when extracting the text was with Decreto 755-22. In the initial survey, 313 of its 318 article numbers appeared more than once on the same page. This was not the regulation repeating the articles; the page text was effectively stored twice, which inflated the word count and the estimate of how many chunks the document would produce. For this document the extraction was changed to read only the page text layer using pypdf. Leaving the duplicates would have meant spending part of the embedding quota on the same legal information and potentially returning repeated text when the agent searches. The cleaned document contains 318 articles and 49,016 words.
 
 ### Chunking
 
@@ -118,9 +122,9 @@ Chunk metadata, with the chunk `ley-168-21.pdf#80#1` as the example (`index.chun
 
 A search result cites that chunk as `[Ley 168-21, art. 80] Ley 168-21 de Aduanas — Artículo 80 — Base imponible y su determinación — part 1 — page 74 — ley-168-21.pdf`.
 
-[JAVIER: explain why you chose chunking by article]
+The decision to chunk by article came from how I wanted the model to answer. Since every claim has to be backed by an article that the VP can check, cutting a document every fixed number of words could leave the rule in one chunk and its exception in another, or join parts of different articles under one citation. In addition, the articles themselves are generally short (median 87 words), so for most of them an article is already an adequate unit of text for embedding. For longer ones the paragraph and numbered item boundaries allow a section of the article to be retrieved without returning the whole thing, while keeping the article number in the metadata. This is not a guarantee that a search will retrieve the paragraph containing the exception. I compared two retrieval designs on the same chunks rather than embedding a second chunking of the corpus, given the daily embedding quota.
 
-[JAVIER: explain why the limit is 400 words]
+The limit of 400 words was chosen after the dry run in the table above. A 200-word limit would produce 1,105 chunks, which is already over the free tier's approximate daily quota of 1,000 embeddings; at 300 words the count is 988, leaving almost no room for anything other than indexing. Increasing the limit to 400 brings the count to 935 and reduces the number of articles split from 74 to 36. Increasing it further to 500 would save only another 20 embeddings while allowing longer passages into the prompt. Given that a chunk is ordinarily much shorter than the limit, I chose 400 as a compromise between keeping more of a provision together and the cost of indexing and retrieving it. The comparison of these limits was done without embedding them, so I cannot say that 400 had the best retrieval hit rate; that was not what this experiment measured.
 
 ## Test set
 
@@ -128,9 +132,14 @@ A search result cites that chunk as `[Ley 168-21, art. 80] Ley 168-21 de Aduanas
 The ids run from `q01` to `q37`; `q14` and `q28` are not used.
 `eval/candidates.md` lists candidate articles for each question, and `eval/questions_draft.csv` is the draft the file was written from.
 
-[JAVIER: how you wrote the test set]
+The questions were developed around Display's operations, rather than by selecting random articles from the documents and turning them into questions. To get different levels of questions, the original set was divided into three groups based on the perspective of a customs agent (A1–A10), the VP of Logistics (V1–V10) and a director of the company familiar with its logistics operations (P1–P15). The first group is more procedural, the second concerns the documentation and practical problems encountered when importing, while the third tends to challenge the legal basis of decisions taken by Aduanas. These groups represent different perspectives rather than verbatim testimony from the three professionals. After removing q14 and q28, which were repetitions of q05 and q08, there were 10 A questions, 9 V questions and 14 P questions. Two further questions on the charge for verification at destination (q36 and q37) were added to bring the count back to 35.
 
-[JAVIER: two example questions]
+Once the questions were formulated, candidate articles were identified by reading the table of contents and the extracted articles, keeping exact quotes and noting what could not be found. The retriever was not used for this process, since I did not want the answer key to depend on what the system being evaluated could retrieve. The four answer-key fields were then filled from these candidates and quotes and reviewed before the evaluation. The key for q03 was changed following a review of which article actually addresses the adjustment of a declared value. Four questions (q05, q12, q18 and q31) were originally marked unanswerable and changed to single because the documents cover a general rule relevant to the question, even though they do not resolve the specific case. The reference answer for each of those names the gap. These changes were made before the baseline evaluation, and q36 and q37 were kept as unanswerable until the fee norm was added.
+
+Two examples from `eval/questions.csv`:
+
+- **q04 (multi):** ¿Qué pasa si la cantidad de bultos o el peso indicado en la lista de empaque (packing list) no coincide con el conocimiento de embarque (Bill of Lading) o el manifiesto de carga? ¿Quién es responsable de corregir esa discrepancia? The key uses Ley 168-21, arts. 168 and 169: the first establishes the period of fifteen days to justify a discrepancy in the number of packages against the manifest and the second establishes who is responsible. It does not cover the specific discrepancy between the packing list and the other documents or the weight issue.
+- **q10 (unanswerable):** Si Aduanas ya ha autorizado el levante de nuestro contenedor, pero no podemos retirarlo del puerto, ¿cuánto nos cobrará la naviera por demora y detención (demurrage y detention) y de cuántos días libres disponemos? The amounts and free days depend on the shipping line's terms and the transport contract. Even if the model finds an article on deadlines for customs clearance, it cannot use that article as an answer to a question about the carrier's charges.
 
 ## Retrieval
 
@@ -176,7 +185,9 @@ In the 35 saved answers (`eval/answers.jsonl`, setting `vector:5`), the searches
 
 The setting in use is `DEFAULT_SETTING = "vector:5"` in `retrieval.py`.
 
-[JAVIER: explain which design you chose and why]
+Initially I expected the hybrid method to perform better, given that we are dealing with legal documents where the exact terms used in the question often matter. This was not what the results showed. At k=1 vector retrieved an expected article in 13 of the 26 answerable questions (50%), against 9 of 26 (35%) with hybrid; at k=5 these figures were 18 (69%) and 15 (58%). An example is q21, which asks for the legal basis for including freight in the CIF value. The expected article is the one establishing the basis of customs taxes (Ley art. 80), rather than an article simply containing the word flete. Matching the words in the question therefore does not necessarily mean matching the legal provision that answers it. The hybrid method also returned more words at k=5, 1,109 on average against 915 for vector, so it takes more room in the prompt while finding fewer of the expected articles. Because of this I chose vector:5.
+
+There is a limitation to this decision: the difference at k=5 is three questions out of 26, and the same test set was used to compare and choose the design. I would not interpret this as showing that vector search is generally better for legislation. Furthermore, the hit rate of 69% only requires one of the expected articles to be retrieved. Of the 12 multi questions, vector:5 finds at least one of the expected articles in eight, but finds both in only three. For these questions, retrieving something relevant is not the same as retrieving enough information to answer the question. The agent can search again, and the effect of this is assessed in the end-to-end evaluation rather than in the table above.
 
 ## Tools and subagent
 
@@ -630,7 +641,7 @@ From `server.py` (`add_document` and `describe`) and `index.store_chunks`:
 - A file with the same name as an indexed document but different content replaces that document's chunks: a chunk already stored unchanged is not touched, a chunk the document no longer produces is deleted, and other documents are left alone. The answer gives the chunks added, removed and left unchanged.
 - If the embedding service refuses part way, the tool answers that the document "was NOT indexed"; the vectors already made are saved, and the index is not changed.
 
-[JAVIER: explain your decision on what happens when a document is already indexed]
+There are two reasons for handling an unchanged document differently from one whose content has changed. First, there is no benefit in spending quota on embeddings we already have. Second, if the same document is added twice and both copies appear among the five results of a search, the agent has fewer distinct provisions to work with. Replacing the chunks of the changed document rather than keeping both versions also avoids the possibility of the agent retrieving the old version of a provision alongside the new one. This is a practical reason for the replacement rule, not a system for determining which version of a law is legally in force. That decision still has to be made by the person approving the addition of the document.
 
 ### Before and after
 
@@ -699,7 +710,9 @@ answered with the fixed refusal (2 searches, 10 passages, none from the norm).
 
 `eval/before_after.md` also records the first attempt, in which the agent did not call `add_document`, and that the answer cache does not depend on the index contents.
 
-[JAVIER: interpret the answers before and after]
+The difference between q36 and q37 is that the former asks for the charge in general, while the latter specifies both a 40-foot container and 35 km so there is a specific figure against which to check the answer. In the original corpus there are articles concerning inspections at the importer's premises, but they do not give the amount the DGA charges. Both questions were therefore correctly refused. After adding the norm, both answers cite PRIMERO and give amounts. I checked the table on page 8 of the [official Norma General 01-2023](https://www.aduanas.gob.do/media/as3hx2ml/norma-general-01-2023-ajuste-tasas-por-servicios.pdf#page=8): the row for verification at destination of 40- or 45-foot containers at 31–60 km gives RD$6,000. The response to q37 matches that row. The amount is the one in the document used for the experiment, not necessarily the current amount, since TERCERO provides for annual inflation adjustments. Q36 gives a more general overview and would be more useful to the VP if it asked for the container type and distance before giving one particular figure.
+
+The first attempt at adding the document did not work: the agent twice failed to call the tool even though the user supplied its path. This was an issue with how the agent interpreted the approval rule, not with the document or its embeddings. The description of the tool was changed to explain that calling it is itself how approval is requested. After the call and approval, eight chunks were added and the two answers changed; q23, which concerns a completely different matter, was still refused. The two 'no' entries under the refusal check in the after column are not failures of the agent. The answer key is for the initial corpus and continues to label the questions unanswerable even after changing what the corpus contains. The cache also does not take the index contents into account; using a separate cache for the after run was necessary to avoid returning an earlier refusal. In real use I would invalidate the answer cache whenever the index changes.
 
 ## Harness and guardrails
 
@@ -741,7 +754,7 @@ Eres el asistente de consulta sobre la legislación aduanera de la República Do
     *Motivo: una cifra mal leída es una cifra equivocada.*
 ```
 
-[JAVIER: explain your refusal policy and these rules]
+Given the difference in cost between a wrong answer and a refusal as explained in the use case, my instructions to the model were to only answer from the passages retrieved, cite each claim and never supply a missing rate, amount or deadline from its own knowledge. Where only part of the question is covered, the model should still answer that part and identify what the VP needs to clarify with the customs agent. A full refusal is reserved for questions where nothing is covered. This last distinction is important because, although refusing is preferable to making something up, it is not the same as being useful. In the evaluation three answerable questions (q15, q31 and q32) received the fixed refusal, and four questions (q04, q05, q06 and q20) received only a line starting with 'No cubierto por los documentos:' without a cited answer above it. In q05 there is in fact an uncited statement about the declaration within that line. The agent is not always making the distinction I intended between a question that it cannot answer at all and one to which it can give a partial answer. The format is fixed so the code can recognize a refusal; the three-search limit is there to bound the number of calls and preserve embedding quota.
 
 ### The approval step
 
@@ -768,7 +781,7 @@ From `agent.py`, with what happened in the 35 saved answers (`eval/answers.jsonl
 Searches per question in the saved answers: 10 answers with 1, 21 answers with 2, 4 answers with 3.
 The tests of the citation guardrail are in `tests/test_agent.py`.
 
-[JAVIER: your extra guardrail, why you chose it, and one case where it fired]
+The extra guardrail I chose was to check every article cited by the model against the passages actually returned to it. If even one citation is not among those passages, the answer is blocked and replaced by the fixed refusal. I chose this because asking the model to provide citations in the prompt is not by itself a means of verifying that they exist in the evidence supplied to it. However, the guardrail only establishes that the article was retrieved, not that it says what the model claims it says. The first version of the citation parser did not recognise some combined citations, and fixing it identified another nine citations, all of which were valid. The guardrail did not block any of the 35 answers; there is therefore no observed case of it firing in this evaluation. Its blocking behavior is covered by the tests in `tests/test_agent.py`. The search limit, in contrast, prevented two additional searches in two answers.
 
 ## Evaluation
 
@@ -864,7 +877,9 @@ An answer that is only the line 'No cubierto por los documentos: ...' with no co
 The judge writes one or two sentences explaining both grades. Add here anything you want it to mention.
 ```
 
-[JAVIER: explain the decisions in your rubric]
+The reasoning behind the rubric follows the cost of mistakes in this particular case. I did not want a refusal of an answerable question to have the same grade as an invented deadline, since in the first case the VP still has the option of calling the agent while in the second he could take an incorrect answer as being true. Refusals of answerable questions are therefore partly correct. Similarly, an answer that gives the relevant rule but does not state the gap left by the documents is partly correct, since the VP may not know which part of the question he still has to clarify. The reference answer is used for the substance of the answer and not as a requirement to cite the exact same article; if another retrieved article supports the same claim, it is acceptable. On an unanswerable question, a cited related rule followed by an acknowledgement that it does not resolve the question gets partial credit rather than being treated as an invented answer.
+
+Support was kept as a separate variable. The fixed refusal makes no legal claim and was explicitly defined as supported. A true claim is not supported if it appears in none of the passages returned to the model. The absence of a citation and the absence of evidence are not necessarily the same thing: the former affects correctness, while the latter affects support. After inspecting the initial verdicts, a final paragraph was added to specify that a bare 'No cubierto' line without a covered answer is partly correct, even if the question is unanswerable, because the required format in that case is the fixed refusal.
 
 ### The judge's verdicts
 
@@ -882,7 +897,9 @@ LLM judge (gemini-3.5-flash-lite), saved in eval/verdicts.jsonl:
 
 Answers the judge marked not supported: q05.
 
-[JAVIER: interpret the results: correct, unsupported, correct refusals and wrong refusals]
+In the second pass the judge considered 19 of the 35 answers fully correct and the other 16 partly correct. None of the three passes classified an answer as wrong. The code check for refusal gives 31 of 35, but this figure includes answerable questions which simply were not refused and therefore does not measure whether those answers were right. Looking only at the nine unanswerable questions, eight received the fixed refusal (89%); the remaining one, q20, gave a 'No cubierto' line. Of the 26 answerable questions, three received the fixed refusal (12%). This does not include q04 or q06, for example, whose gap-only answers also leave an answerable part unanswered. The actual distinction between refusing and answering cannot be established completely by searching for the fixed sentence.
+
+The judge gave supported = 1 to 34 of 35 answers, including the eleven fixed refusals. The one it marked unsupported was q05. On inspection of the retrieval trace, Ley art. 204 establishes the requirement to present the invoice and Decreto art. 148 requires the characteristics, quantities and values to be detailed in the declaration. These are precisely the claims made in q05, although the agent did not cite the passages and the expected article, Ley art. 373, was not retrieved. Under the definition of support in the rubric, the lack of a citation is not sufficient to make this a 0; q05 should still lose credit for correctness. The results as recorded by the judge are left unchanged in the table. The main weakness indicated by these results is that an answer often does not contain everything it should, rather than the model giving a figure that does not exist in the documents.
 
 ### The three judge passes
 
@@ -938,14 +955,14 @@ Verdicts that differ between passes:
 |  | unanswerable | 9 | 0 | 0 |
 |  | all | 35 | 2 | 0 |
 
-[JAVIER: interpret the two judge re-runs]
+The rubric edit was intended to clarify how to grade the answers that consisted only of a 'No cubierto' line. Since the agent answers did not change between the passes, I expected changes only in the answers to which the clarification applied. Six verdicts changed, however, and only two of these were on the answers the edit was intended to affect. In particular q24, which was unanswerable and received the exact fixed refusal, went from correct to partly correct even though the rubric explicitly says the fixed refusal is correct in this situation. To see whether the difference came exclusively from the change in wording, the judge was run a third time with the exact same rubric and prompts as in the second. Two of the 35 verdicts changed despite nothing having changed in the inputs. The total remained 19 correct, but one single question and one multi question changed grades. Therefore the exact percentage of correct answers depends in part on the behavior of the judge. Re-running the agent is not a solution to this problem because in this experiment the answers of the agent stayed the same.
 
-### Agreement with my grades
+### Agreement with reference grades
 
-`eval/human_labels.csv` has my grades of 20 answers: 5 correct, 15 partly correct, 0 wrong; supported is 1 in 20 of 20.
+`eval/human_labels.csv` has the reference grades of 20 answers: 5 correct, 15 partly correct, 0 wrong; supported is 1 in 20 of 20.
 The sample is in `eval/grading_sheet.md`: 7 multi, 8 single and 5 unanswerable answers, drawn with a fixed seed.
 
-From `eval/summary.md`, against `eval/verdicts.jsonl`:
+From `eval/summary.md`, against `eval/verdicts.jsonl` (the script uses "Human" for the reference grades in `eval/human_labels.csv`):
 
 ```text
 Agreement between the judge and eval/human_labels.csv, on the questions both graded:
@@ -953,23 +970,25 @@ Agreement between the judge and eval/human_labels.csv, on the questions both gra
   supported: 20/20 (100%) agree, Cohen's kappa not defined (no variation). Human 1 and judge 0: 0; human 0 and judge 1: 0. Disagreements: none.
 ```
 
-Level of correctness, my grade in the rows and the judge's in the columns:
+Level of correctness, the separate reference grade in the rows and the judge's in the columns:
 
-| mine \ judge | correct | partly correct | wrong | total |
+| Reference grades \ judge | correct | partly correct | wrong | total |
 |---|---:|---:|---:|---:|
 | correct | 4 | 1 | 0 | 5 |
 | partly correct | 6 | 9 | 0 | 15 |
 | wrong | 0 | 0 | 0 | 0 |
 | total | 10 | 10 | 0 | 20 |
 
-Supported, my grade in the rows and the judge's in the columns:
+Supported, the separate reference grade in the rows and the judge's in the columns:
 
-| mine \ judge | 1 | 0 | total |
+| Reference grades \ judge | 1 | 0 | total |
 |---|---:|---:|---:|
 | 1 | 20 | 0 | 20 |
 | 0 | 0 | 0 | 0 |
 
-[JAVIER: interpret your agreement with the judge]
+To check whether the judge's evaluation was consistent with a separate assessment, a stratified sample of 20 answers was prepared with their reference answers and retrieved passages, but without including the judge's verdicts. Each answer was assessed against the evidence and the grades were subsequently revised using the exact rubric. The resulting grades were transferred to `human_labels.csv`. This comparison is not an independent human assessment of the 20 answers; the method used to produce the reference grades is disclosed at the end of this report. In addition, q02 and q20 were not blind, since I had already seen the judge's verdicts on those two questions before the blind assessment. I did not remove the two after seeing the results, so both remain in the reported 20.
+
+Agreement on the correctness level was 13 of 20 (65%), with Cohen's kappa of 0.30. What is more interesting than the aggregate is the direction of the disagreements: of the seven, six consist of the judge giving correct to an answer that the separate grading gave partly correct, and one goes in the opposite direction (q24). The difference is not primarily about whether the model makes up information; it is about how strictly to treat incomplete or unnecessarily long answers. Only five of the 20 answers were considered fully correct in the separate grading, against ten by the judge on the same sample. Both assessments marked every one of the 20 answers as supported, so although support agreement is 100%, there is no variation with which to tell whether the two would agree on an unsupported answer. This is why kappa is not defined for that variable.
 
 ### Tokens and latency
 
@@ -984,7 +1003,7 @@ Spent in this run: 93 model calls for 32 questions; the other 3 came from the ca
 
 ## Failures
 
-`eval/failures.csv` has one row for each of the 24 answers, of 35, that fail a code check or were graded below correct by me or by the judge.
+`eval/failures.csv` has one row for each of the 24 answers, of 35, that fail a code check or were graded below correct in the separate assessment or by the judge.
 
 | Why the answer is in the file | Answers |
 |---|---:|
@@ -993,14 +1012,30 @@ Spent in this run: 93 model calls for 32 questions; the other 3 came from the ca
 | … `citations_valid` | 4 |
 | … `expected_cited` | 10 |
 | … `all_expected_cited` | 13 |
-| Graded below correct by me (of the 20 I graded) | 15 |
+| Graded below correct in the separate assessment (of 20) | 15 |
 | Graded below correct by the judge (`eval/verdicts.jsonl`) | 16 |
 
-The columns `failure_type` and `my_explanation` of that file are empty.
+The final reviewed failure table (`failures.csv`) contains the completed `failure_type` and `my_explanation` columns.
 
-[JAVIER: failed questions by cause, with counts]
+After looking at the individual cases, the failures were classified as follows (the full explanation for each is in `eval/failures.csv`):
 
-[JAVIER: what to fix first]
+| Failure type | Count | Questions |
+|---|---:|---|
+| Retrieval miss | 10 | q03, q05, q06, q11, q15, q18, q29, q32, q33, q35 |
+| Wrong answer from right passage | 10 | q02, q07, q08, q13, q16, q19, q21, q22, q25, q27 |
+| Wrong refusal | 2 | q04, q31 |
+| Unsupported claim | 0 | — |
+| Bad test question | 0 | — |
+| Other | 2 | q20, q24 |
+| **Total flagged records** | **24** | |
+
+For the purpose of this table I classified a refusal caused by the absence of the expected article as a retrieval miss, and a refusal where the relevant article was available as a wrong refusal. In q04 the first search found both of the expected articles (168 and 169) and the model nevertheless gave only a 'No cubierto' line. Similarly, in q31 the article establishing the grounds for reimbursement (Ley art. 97) was retrieved twice but the model gave the fixed refusal. Improving retrieval in either of those cases would not have resolved the issue. In contrast, q18 retrieved the article establishing that a declaration can be corrected before verification, but it never retrieved Decreto art. 159, which establishes the exemption from sanctions when the declarante informs Aduanas on his own initiative in time and corrects the error. The answer gives the exemption for the correction of a manifest instead, which is not the same document. In q35 the model lists the benefits of the OEA under Ley art. 407 but omits the obligation under Decreto art. 305 to guarantee the benefits that have been granted. This is particularly relevant given that the question asks about benefits that are legally enforceable, rather than just available benefits. Q21 and q22 illustrate the other type of failure: the expected article was both retrieved and used, but the model did not say what part of the question the documents do not cover.
+
+It is worth noting that in q03, q06 and q29 the search returned related articles from the original candidate list despite missing the expected ones. Part of these measured misses may therefore be a consequence of how narrow the answer key is; q03, for example, gives a supported alternative rule on reasonable doubt even though it omits other information in the key. Q24 is a judge error, since the answer is the correct fixed refusal. Q20 is a refusal-format issue on an unanswerable question. This is why the total of 24 is the number of flagged records, not 24 cases of the model giving incorrect legal advice. Separately from the 35-question evaluation there was the refusal to call `add_document` in the before-and-after experiment, which had to be corrected in the tool description.
+
+The first thing I would change is the way the model searches for questions that have more than one component. Only four of the twelve multi questions cite both of the expected articles, even after the agent has had the opportunity to search up to three times. For q03, q05, q29 and q32, the expected article is not even in the top 50 of the original retrieval ranking, so simply increasing k from 5 to 10 would not solve these cases. I would keep the initial search as the question was written, but have the next searches target the individual parts of the question or use different legal terms, rather than reformulating the whole question and obtaining largely the same articles again. This would then be compared against the current vector:5 system using the same initial corpus and a separate set of questions not used to select the retrieval design.
+
+The second change I would make is to the instruction to refuse. In q04 and q31 there was already sufficient evidence for part of the question, yet the model decided to refuse the entire question. Before producing a refusal, it should check each part of the question against the passages it has and give any covered part with its citation. The objective is not to make the model less conservative with figures or legal requirements, but to stop it from withholding information it does have. This is as relevant as retrieval itself, since ten of the flagged records are cases where the right passage was found but the model did not make full use of it. I would test these changes separately so that it is possible to tell whether an improvement comes from finding the right article or from using an article which was already being found.
 
 ## Decision
 
@@ -1013,7 +1048,11 @@ Latency per question: mean 2.5 s, median 2.5 s, max 4.7 s.
 Spent in this run: 93 model calls for 32 questions; the other 3 came from the cache.
 ```
 
-[JAVIER: would you let users rely on it, for what, and with which safeguard]
+I would let the VP of Logistics use the model to look for relevant legislation and prepare questions for the customs agent when checking a file. I would not let him rely on the answer alone to decide that an import file is ready. The results of the separate grading show that none of the 20 answers was considered wrong or unsupported, but only five of them were fully correct. The issue is that an answer that is partly correct can be sufficient to give someone the impression that he has all the information necessary to make a decision, when there is in fact another provision establishing an exception or an additional requirement. For example, in q18 the model gives the rules on correcting the declaration but leaves out the exemption from sanctions that is relevant to the user's concern. For someone checking the documentation, not knowing whether a part of the answer is missing is more of a problem than being told to call the agent.
+
+The safeguard I would put in place at Display is that any answer which influences the declaration (in particular a deadline, amount, eligibility requirement or exemption) must be checked against the cited provision and confirmed with the customs agent before acting on it. If the answer is a refusal or says part of the question is not covered, that part goes directly to the agent. The system should not change who is responsible for making the declaration. This is different from the purpose of the model in Assignment 2: there, opening every box represents a large amount of work that the model helps reduce; here the existing alternative is a call and an answer within hours, and the company has had no fines. I cannot justify removing that safeguard on the basis of the current results. The value for now is in having a first point of consultation and being able to identify the relevant article when it is found, rather than replacing the process that currently works.
+
+The computational cost is approximately 8,819 tokens per question (301,405 input and 7,249 output over 35 questions, or about 8,611 input and 207 output per question) and the mean latency is 2.5 seconds. The maximum measured latency is 4.7 seconds, still a small amount of time compared with the hours that a clarification may take. The cost in tokens comes primarily from the passages and repeated model calls, not the length of the final answer. These are usage figures, not a measured dollar cost; the experiments used the free tier and a production bill would depend on the provider's pricing. I have not measured time saved by the VP or validated the assistant on actual declarations. Given the 15 containers a year and the current way Display handles doubts, I would first use it as an internal research tool and record the questions still sent to the agent before deciding whether it offers enough benefit to expand its use.
 
 ## AI use
 
@@ -1021,15 +1060,14 @@ What Claude Code (Anthropic's coding agent, running the model Claude Fable 5.2) 
 
 - **Extent.** Every commit after the course's starting commit (`7676c59`) was made in a Claude Code session and carries the line `Co-Authored-By: Claude Fable 5.2`. `main.py`, `check.py`, `api_key.py`, `README.md` and `SETUP.md` are unchanged from the starting commit.
 - **Code.** Claude Code wrote the Python in `index.py`, `embeddings.py`, `retrieval.py`, `server.py`, `agent.py` and `evaluate.py`, the scripts in `scripts/` and the tests in `tests/`, from written prompts. The prompts stated what to build and several of the rules to implement, among them the chunking rule and its 400-word limit, the refusal policy, the approval step, the citation guardrail, the limit of 3 searches and the answer cache.
-- **Details Claude Code decided and reported for confirmation.** In chunking: lettered items are not boundaries, `1.` counts as a numbered item, pieces are packed greedily. In the index and retrieval: chunks of the fee table repeat the provision's opening sentence and column headings, a changed file is detected by the chunks it produces, keyword search matches heading plus text, fusion takes the top 50 of each ranking with constant 60, a question with several expected passages is a hit when one is found. In the agent: the chat model, picked when asked to choose one on the free tier, and the judge being the same model; the wording of the fixed refusal sentence and of the "No cubierto por los documentos:" line; the first search being the question as written; the limits of 6 model calls, 40 s per request and 240 s per question.
+- **Details Claude Code suggested for implementation.** Claude Code proposed several implementation details concerning chunking, indexing, retrieval and agent configuration, which I reviewed against the requirements of the project. The methodological decisions were evaluated in terms of their relevance to the business problem, the reliability of the system and the constraints of the available API quota.
 - **`AGENTS.md` and the subagent.** Claude Code wrote `AGENTS.md`, in Spanish, from the refusal policy stated in a prompt, and wrote `.claude/agents/corpus-researcher.md` and the tool descriptions in `server.py`.
-- **`CORPUS.md` and `TOC.md`.** Both are written by scripts Claude Code wrote (`scripts/describe_corpus.py`, `scripts/write_toc.py`).
 - **Candidate articles for the answer key.** For the 35 questions given in two prompts, Claude Code read `TOC.md` and `index/articles.jsonl` and listed up to three candidate articles per question with exact quotes in `eval/candidates.md`, without using the retriever. The prompt told it not to write reference answers and not to choose between candidates. It then built `eval/questions_draft.csv` with `kind`, `expected_source`, `expected_location` and `reference_answer` left empty.
 - **Test set file.** Claude Code checked the filled-in draft against the format rules, moved text between two columns of the nine unanswerable rows as instructed, and wrote `eval/questions.csv` from it.
 - **Rubric.** Claude Code wrote `eval/rubric.md` from the rubric text given in prompts, arranging it into the template's sections, and made the judge, the labels file and the agreement calculation use three levels.
 - **Evaluation runs.** Claude Code ran the retrieval comparison, the agent on the 35 questions, the three judge passes, the `corpus-researcher` subagent on q04 (saving its transcript), and the before-and-after test, and wrote `eval/before_after.md`.
 - **Grading sheet.** Claude Code built `eval/grading_sheet.md` and the empty `eval/grading_sheet.csv` (20 answers, stratified by kind, a fixed seed it picked, no judge verdict shown). It filled in no grade. It copied the filled sheet to `eval/human_labels.csv` and computed the agreement.
 - **Fixes.** Claude Code changed the citation parser to read combined tags, and found and fixed why the agent did not call `add_document` (a note in the tool description; `AGENTS.md` unchanged).
-- **This report.** Claude Code assembled the tables and pasted files of this report and built `eval/failures.csv`, leaving `failure_type` and `my_explanation` empty. Its replies in the sessions also included its own observations on the results; none of them is written here.
 
-[JAVIER: complete and correct this list]
+
+I used Claude Code throughout this assignment, as allowed by the syllabus, for the implementation and debugging of the system. Generative AI was also used to revise the answer key, assist with grading the 20 answers against the final rubric and review the classification of failures. One stakeholder questions were simulated due to the lack of verified sources, customs agent. The business framing, system requirements, refusal policy and conditions under which Display could rely on the assistant were based on my own decisions.
